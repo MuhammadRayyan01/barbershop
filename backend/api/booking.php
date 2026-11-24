@@ -154,6 +154,8 @@ if ($method === 'GET') {
                 is_available::text AS is_available
              FROM time_slot
              WHERE slot_date = CAST(:slot_date AS date)
+               AND EXTRACT(MINUTE FROM start_time) = 0
+               AND end_time = (start_time + INTERVAL '1 hour')::time
              ORDER BY start_time"
         );
 

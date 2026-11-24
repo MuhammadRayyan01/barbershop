@@ -46,7 +46,7 @@ try {
         ensureTimeSlotsForDate($pdo, $date);
     }
 
-    $stmt = $pdo->prepare("SELECT ts.slot_id, ts.slot_date, ts.start_time, ts.end_time, ts.is_available, COUNT(r.reservation_id) FILTER (WHERE r.reservation_status = 'active') AS booked_count FROM time_slot ts LEFT JOIN reservation r ON r.slot_id = ts.slot_id WHERE ts.slot_date = CAST(:date AS date) GROUP BY ts.slot_id ORDER BY ts.start_time");
+    $stmt = $pdo->prepare("SELECT ts.slot_id, ts.slot_date, ts.start_time, ts.end_time, ts.is_available, (SELECT COUNT(*) FROM reservation r JOIN time_slot booked_slot ON booked_slot.slot_id = r.slot_id WHERE booked_slot.slot_date = ts.slot_date AND EXTRACT(HOUR FROM booked_slot.start_time) = EXTRACT(HOUR FROM ts.start_time) AND r.reservation_status = 'active') AS booked_count FROM time_slot ts WHERE ts.slot_date = CAST(:date AS date) AND EXTRACT(MINUTE FROM ts.start_time) = 0 AND ts.end_time = (ts.start_time + INTERVAL '1 hour')::time ORDER BY ts.start_time");
     $stmt->execute(['date' => $date]);
     $slots = $stmt->fetchAll(PDO::FETCH_ASSOC);
 } catch (PDOException $e) {
@@ -65,7 +65,7 @@ $adminPageScript = '../assets/js/admin-slots.js';
     <div class="flex flex-wrap items-start justify-between gap-4">
       <div>
         <h1 class="text-2xl sm:text-3xl font-extrabold">Date Time Slot</h1>
-        <p class="text-sm text-slate-500 mt-1">Slot 30 menit dari pukul 10.00 hingga 22.00 dibuat otomatis untuk tanggal yang dipilih.</p>
+        <p class="text-sm text-slate-500 mt-1">Slot 1 jam dari pukul 10.00 hingga 22.00 dibuat otomatis untuk tanggal yang dipilih.</p>
       </div>
       <form method="get" action="time-slots.php" class="flex items-center gap-3 rounded-xl bg-white px-4 py-3 shadow-sm text-sm font-semibold">
         <span class="material-symbols-outlined text-slate-500">calendar_month</span><label for="slot-date">Tanggal</label>

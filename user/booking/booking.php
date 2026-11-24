@@ -25,7 +25,8 @@ try {
             service_id,
             service_name,
             description,
-            price
+            price,
+            duration_minutes
          FROM service
          WHERE status = 'active'
          ORDER BY service_name"
@@ -197,6 +198,9 @@ require __DIR__ . '/../../includes/header.php';
                                         $service['description'] ?: 'Layanan barber'
                                     ) ?>
                                 </span>
+                                <span class="mt-2 inline-flex rounded-full bg-[#e8f3ee] px-2.5 py-1 text-[10px] font-semibold text-[#0d3b36]">
+                                    <?= (int) $service['duration_minutes'] ?> menit
+                                </span>
 
                             </span>
 
@@ -247,7 +251,7 @@ require __DIR__ . '/../../includes/header.php';
 
                 <p class="text-[11px] text-gray-500 mt-2">
                     Pilih tanggal untuk melihat ketersediaan.
-                    Jam operasional 10.00–22.00, dengan interval 30 menit.
+                    Jam operasional 10.00–22.00, dengan interval 1 jam.
                 </p>
 
             </div>
@@ -318,7 +322,7 @@ require __DIR__ . '/../../includes/header.php';
                         id="continue-booking"
                         type="submit"
                         disabled
-                        class="px-5 py-2 bg-gray-400 text-white rounded-xl text-xs font-bold text-center disabled:cursor-not-allowed"
+                        class="px-5 py-2 bg-gray-400 text-white rounded-xl text-xs font-bold text-center transition-colors disabled:cursor-not-allowed"
                     >
                         Lanjut ke Pembayaran &rarr;
                     </button>

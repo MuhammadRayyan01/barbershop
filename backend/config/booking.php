@@ -6,8 +6,7 @@ declare(strict_types=1);
 | Booking configuration
 |--------------------------------------------------------------------------
 |
-| Each clock hour has a maximum capacity of 3 bookings.
-| The two 30-minute slots within that hour share this capacity.
+| Each clock hour is one booking slot with a maximum capacity of 3 bookings.
 |
 */
 
@@ -17,7 +16,7 @@ const BOOKING_HOLD_DURATION_MINUTES = 5;
 const BOOKING_OPENING_TIME = '10:00:00';
 const BOOKING_CLOSING_TIME = '22:00:00';
 
-const BOOKING_SLOT_INTERVAL_MINUTES = 30;
+const BOOKING_SLOT_INTERVAL_MINUTES = 60;
 
 const BOOKING_TIMEZONE = 'Asia/Jakarta';
 
@@ -27,7 +26,7 @@ const BOOKING_TIMEZONE = 'Asia/Jakarta';
 | Generate time slots for a date
 |--------------------------------------------------------------------------
 |
-| Creates 30-minute slots from 10:00 until 22:00.
+| Creates one-hour slots from 10:00 until 22:00.
 | Existing slots are not duplicated.
 |
 */
@@ -53,18 +52,20 @@ function ensureTimeSlotsForDate(PDO $pdo, string $date): void
         SELECT
             CAST(:slot_date AS date),
             times.start_time::time,
-            (times.start_time + INTERVAL '30 minutes')::time
+            (times.start_time + make_interval(mins => :slot_duration_minutes))::time
         FROM generate_series(
             TIMESTAMP '2000-01-01 10:00:00',
-            TIMESTAMP '2000-01-01 21:30:00',
-            INTERVAL '30 minutes'
+            TIMESTAMP '2000-01-01 21:00:00',
+            make_interval(mins => :slot_interval_minutes)
         ) AS times(start_time)
         ON CONFLICT (slot_date, start_time, end_time)
         DO NOTHING"
     );
 
     $stmt->execute([
-        'slot_date' => $date
+        'slot_date' => $date,
+        'slot_duration_minutes' => BOOKING_SLOT_INTERVAL_MINUTES,
+        'slot_interval_minutes' => BOOKING_SLOT_INTERVAL_MINUTES,
     ]);
 }
 
@@ -100,7 +101,7 @@ function expireBookingHolds(PDO $pdo): int
 | Lock a date and clock hour
 |--------------------------------------------------------------------------
 |
-| Both 10:00 and 10:30 use the same lock.
+| The slot represents one complete clock hour.
 | This prevents simultaneous requests from exceeding hourly capacity.
 |
 | IMPORTANT:
@@ -180,7 +181,9 @@ function getBookingSlot(PDO $pdo, int $slotId): ?array
             end_time,
             is_available::text AS is_available
          FROM time_slot
-         WHERE slot_id = :slot_id"
+         WHERE slot_id = :slot_id
+           AND EXTRACT(MINUTE FROM start_time) = 0
+           AND end_time = (start_time + INTERVAL '1 hour')::time"
     );
 
     $stmt->execute([
@@ -202,7 +205,7 @@ function getBookingSlot(PDO $pdo, int $slotId): ?array
 | 1. Active permanent reservations.
 | 2. Active temporary holds that have not expired.
 |
-| Both half-hour slots share the same result.
+| Counts reservations and active holds for the selected clock hour.
 |
 */
 
