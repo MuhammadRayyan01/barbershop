@@ -74,12 +74,20 @@ document.getElementById('f-price').addEventListener('input', event => {
   event.target.value = value ? value.toLocaleString('id-ID') : '';
 });
 
+const SERVICE_NAME_PATTERN = /^[\p{L}]+(?:\s+[\p{L}]+)*$/u;
+
 serviceForm.addEventListener('submit', event => {
   const name = document.getElementById('f-name').value.trim();
   const price = digitsOnly(document.getElementById('f-price').value);
   const duration = Number(document.getElementById('f-duration').value);
   const errorBox = document.getElementById('f-error');
-  if (!name || !price || !Number.isInteger(duration) || duration < 15 || duration > 240) {
+  if (!name || !SERVICE_NAME_PATTERN.test(name)) {
+    event.preventDefault();
+    errorBox.textContent = 'Nama layanan hanya boleh berisi huruf dan spasi (tanpa angka atau simbol).';
+    errorBox.classList.remove('hidden');
+    return;
+  }
+  if (!price || !Number.isInteger(duration) || duration < 15 || duration > 240) {
     event.preventDefault();
     errorBox.textContent = 'Nama, harga, dan durasi layanan harus valid (15–240 menit).';
     errorBox.classList.remove('hidden');

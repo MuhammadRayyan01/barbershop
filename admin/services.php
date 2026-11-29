@@ -85,7 +85,10 @@ if ($requestMethod === 'POST') {
         $priceText = preg_replace('/\D+/', '', (string) ($_POST['price'] ?? ''));
         $durationMinutes = filter_var($_POST['duration_minutes'] ?? null, FILTER_VALIDATE_INT);
         $editData = ['service_id' => $serviceId ?: '', 'service_name' => $name, 'price' => $priceText, 'description' => $description, 'duration_minutes' => $_POST['duration_minutes'] ?? ''];
-        if (!$serviceId || $serviceId < 1 || $name === '' || strlen($name) > 255 || $priceText === '' || (float) $priceText > 99999999.99 || strlen($description) > 10000 || $durationMinutes === false || $durationMinutes < 15 || $durationMinutes > 240) {
+        if ($name === '' || strlen($name) > 255 || preg_match('/^[\p{L}]+(?:\s+[\p{L}]+)*$/u', $name) !== 1) {
+            throw new InvalidArgumentException('Nama layanan hanya boleh berisi huruf dan spasi (tanpa angka atau simbol).');
+        }
+        if (!$serviceId || $serviceId < 1 || $priceText === '' || (float) $priceText > 99999999.99 || strlen($description) > 10000 || $durationMinutes === false || $durationMinutes < 15 || $durationMinutes > 240) {
             throw new InvalidArgumentException('Periksa kembali nama, harga, deskripsi, dan durasi (15–240 menit).');
         }
 
@@ -188,7 +191,7 @@ $adminPageScript = '../assets/js/admin-services.js';
         <span class="rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800"><?= count($services) ?> aktif</span>
       </div>
       <div class="overflow-x-auto">
-        <table class="w-full text-sm min-w-[820px]">
+        <table class="w-full text-sm min-w-[900px]">
           <thead class="bg-indigo-50/60 text-[11px] tracking-wider text-slate-500 uppercase">
             <tr>
               <th class="text-left font-semibold px-4 py-3">Service Name</th>
@@ -210,7 +213,7 @@ $adminPageScript = '../assets/js/admin-services.js';
                 <td class="px-4 py-5">
                   <div class="flex items-center justify-end gap-2">
                     <button type="button" data-act="edit" data-id="<?= (int) $service['service_id'] ?>" data-name="<?= $escape($service['service_name']) ?>" data-price="<?= $escape($service['price']) ?>" data-description="<?= $escape($service['description'] ?? '') ?>" data-duration="<?= (int) $service['duration_minutes'] ?>" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-100 text-emerald-900 text-xs font-semibold hover:bg-emerald-200"><span class="material-symbols-outlined text-[16px]">edit</span>Update</button>
-                    <button type="button" data-act="deactivate" data-id="<?= (int) $service['service_id'] ?>" data-name="<?= $escape($service['service_name']) ?>" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 text-amber-800 text-xs font-semibold hover:bg-amber-100"><span class="material-symbols-outlined text-[16px]">inventory_2</span>Nonaktifkan</button>
+                    <button type="button" data-act="deactivate" data-id="<?= (int) $service['service_id'] ?>" data-name="<?= $escape($service['service_name']) ?>" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 text-amber-800 text-xs font-semibold hover:bg-slate-100"><span class="material-symbols-outlined text-[16px]">inventory_2</span>Nonaktifkan</button>
                   </div>
                 </td>
               </tr>
@@ -229,7 +232,7 @@ $adminPageScript = '../assets/js/admin-services.js';
         <span class="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600"><?= count($inactiveServices) ?> tidak aktif</span>
       </div>
       <div class="overflow-x-auto">
-        <table class="w-full text-sm min-w-[820px]">
+        <table class="w-full text-sm min-w-[900px]">
           <thead class="bg-slate-50 text-[11px] tracking-wider text-slate-500 uppercase">
             <tr>
               <th class="text-left font-semibold px-4 py-3">Service Name</th>
@@ -277,7 +280,7 @@ $adminPageScript = '../assets/js/admin-services.js';
         <input type="hidden" name="action" value="update">
         <input type="hidden" id="f-id" name="service_id" value="<?= $escape($editData['service_id']) ?>">
         <div>
-          <div class="flex justify-between mb-2"><label for="f-name" class="text-sm font-semibold">Service Name</label><span class="text-[11px] text-slate-400">Wajib diisi</span></div>
+          <div class="flex justify-between mb-2"><label for="f-name" class="text-sm font-semibold">Service Name</label><span class="text-[11px] text-slate-400">Hanya huruf dan spasi</span></div>
           <div class="flex items-center gap-3 bg-[#f8f8fd] border border-slate-100 rounded-xl px-4 py-3 focus-within:ring-2 focus-within:ring-[#0d3b36]/40">
             <span class="material-symbols-outlined text-[20px] text-slate-500">content_cut</span>
             <input id="f-name" name="service_name" type="text" value="<?= $escape($editData['service_name']) ?>" class="w-full bg-transparent outline-none text-sm">
