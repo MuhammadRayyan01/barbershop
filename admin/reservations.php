@@ -511,11 +511,11 @@ $adminPageScript = '../assets/js/admin-reservations.js';
     <div class="overflow-x-auto">
       <table class="w-full min-w-[900px] text-sm">
         <thead class="bg-indigo-50/60 text-[11px] uppercase tracking-wider text-slate-500"><tr>
-          <th class="px-4 py-3 text-left font-semibold">Pelanggan</th><th class="px-4 py-3 text-left font-semibold">Telepon</th><th class="px-4 py-3 text-left font-semibold">Layanan</th><th class="px-4 py-3 text-left font-semibold">Jadwal</th><th class="px-4 py-3 text-left font-semibold">Status pembayaran</th><th class="px-4 py-3 text-right font-semibold">Total</th><th class="px-4 py-3 text-right font-semibold">Tindakan</th>
+          <th class="px-4 py-3 text-left font-semibold">Pelanggan</th><th class="px-4 py-3 text-left font-semibold">Telepon</th><th class="px-4 py-3 text-left font-semibold">Layanan</th><th class="px-4 py-3 text-left font-semibold">Jadwal</th><th class="px-4 py-3 text-left font-semibold">Status pembayaran</th><th class="px-4 py-3 text-right font-semibold">Total</th>
         </tr></thead>
         <tbody class="divide-y divide-slate-100">
           <?php if ($reservations === []): ?>
-            <tr><td colspan="7" class="px-4 py-12 text-center text-slate-500"><?= $query === '' ? ($range === 'all' ? 'Belum ada pembayaran lunas atau refund.' : 'Belum ada pembayaran lunas atau refund pada tanggal ini.') : 'Pembayaran lunas atau refund yang cocok tidak ditemukan.' ?></td></tr>
+            <tr><td colspan="6" class="px-4 py-12 text-center text-slate-500"><?= $query === '' ? ($range === 'all' ? 'Belum ada pembayaran lunas atau refund.' : 'Belum ada pembayaran lunas atau refund pada tanggal ini.') : 'Pembayaran lunas atau refund yang cocok tidak ditemukan.' ?></td></tr>
           <?php else: foreach ($reservations as $reservation):
             $cancelled = $reservation['reservation_status'] === 'inactive';
             $paymentStatus = $reservation['payment_status'];
@@ -531,13 +531,6 @@ $adminPageScript = '../assets/js/admin-reservations.js';
               <td class="px-4 py-4"><p><?= $escape($reservationStart->format('d/m/Y')) ?></p><p class="text-xs text-slate-500"><?= $escape(substr((string) $reservation['start_time'], 0, 5)) ?>–<?= $escape(substr((string) $reservation['end_time'], 0, 5)) ?> WIB</p></td>
               <td class="px-4 py-4"><span class="rounded-full px-3 py-1 text-xs font-semibold <?= $paymentClass ?>"><?= $escape($paymentLabel) ?></span><?php if (!empty($reservation['payment_type'])): ?><p class="mt-1 text-xs text-slate-500"><?= $escape($reservation['payment_type']) ?></p><?php endif; ?></td>
               <td class="px-4 py-4 text-right font-semibold">Rp <?= number_format((float) $reservation['total_payment'], 0, ',', '.') ?></td>
-              <td class="px-4 py-4 text-right">
-                <?php if (!$cancelled && $paymentStatus === 'paid' && $reservationStart > $now): ?>
-                  <button type="button" class="open-reschedule rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900 hover:bg-emerald-100" data-reservation-id="<?= (int) $reservation['reservation_id'] ?>" data-customer="<?= $escape($reservation['full_name']) ?>" data-current="<?= $escape($reservationStart->format('d/m/Y H:i')) ?>">Ganti jadwal</button>
-                <?php else: ?>
-                  <span class="text-xs text-slate-300">—</span>
-                <?php endif; ?>
-              </td>
             </tr>
           <?php endforeach; endif; ?>
         </tbody>
