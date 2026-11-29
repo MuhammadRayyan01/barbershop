@@ -37,14 +37,9 @@ try {
         COALESCE(SUM(i.total_payment) FILTER (WHERE p.payment_status = 'refunded'), 0) AS refunded_amount
         FROM reservation r
         JOIN invoice i ON i.reservation_id = r.reservation_id
-<<<<<<< HEAD
-        LEFT JOIN payment p ON p.reservation_id = r.reservation_id
-        WHERE r.reservation_status = 'inactive'")->fetch(PDO::FETCH_ASSOC);
-=======
         JOIN payment p ON p.reservation_id = r.reservation_id
         WHERE r.reservation_status = 'inactive'
           AND p.payment_status IN ('paid', 'refunded')")->fetch(PDO::FETCH_ASSOC);
->>>>>>> 4328a1ff32848deaf3250284469f68df37c22c4c
     $stats = [
         'total' => (int) $statsRow['total'],
         'waiting' => (int) $statsRow['waiting'],
@@ -52,30 +47,18 @@ try {
     ];
     $allTotal = $stats['total'];
 
-<<<<<<< HEAD
-    $where = ["r.reservation_status = 'inactive'"];
-=======
     $where = ["r.reservation_status = 'inactive'", "p.payment_status IN ('paid', 'refunded')"];
->>>>>>> 4328a1ff32848deaf3250284469f68df37c22c4c
     $params = [];
     if ($statusFilter === 'waiting') {
         $where[] = "p.payment_status = 'paid'";
     } elseif ($statusFilter === 'refunded') {
         $where[] = "p.payment_status = 'refunded'";
-<<<<<<< HEAD
-    } elseif ($statusFilter === 'void') {
-        $where[] = "(p.payment_status IS NULL OR p.payment_status NOT IN ('paid', 'refunded'))";
-=======
->>>>>>> 4328a1ff32848deaf3250284469f68df37c22c4c
     }
     if ($query !== '') {
         $where[] = "(
             to_tsvector('simple', COALESCE(i.customer_name, '')) @@ websearch_to_tsquery('simple', :customer_search)
             OR to_tsvector('simple', COALESCE(s.service_name, '') || ' ' || COALESCE(s.description, '')) @@ websearch_to_tsquery('simple', :service_search)
-<<<<<<< HEAD
-=======
             OR COALESCE(ads.additional_service_name, '') ILIKE :additional_search
->>>>>>> 4328a1ff32848deaf3250284469f68df37c22c4c
             OR i.phone_number ILIKE :phone_query
             OR CAST(i.invoice_id AS text) = :invoice_id
             OR CAST(r.reservation_id AS text) = :reservation_id
@@ -83,26 +66,13 @@ try {
         $params += [
             'customer_search' => $query,
             'service_search' => $query,
-<<<<<<< HEAD
-=======
             'additional_search' => '%' . $query . '%',
->>>>>>> 4328a1ff32848deaf3250284469f68df37c22c4c
             'phone_query' => '%' . $query . '%',
             'invoice_id' => $query,
             'reservation_id' => $query,
         ];
     }
     $stmt = $pdo->prepare("SELECT r.reservation_id, i.invoice_id, i.customer_name, i.phone_number,
-<<<<<<< HEAD
-            s.service_name, i.total_payment, i.created_at, p.payment_status,
-            CASE WHEN p.payment_status = 'refunded' THEN 'refunded'
-                 WHEN p.payment_status = 'paid' THEN 'waiting'
-                 ELSE 'void' END AS state
-        FROM reservation r
-        JOIN invoice i ON i.reservation_id = r.reservation_id
-        JOIN service s ON s.service_id = r.service_id
-        LEFT JOIN payment p ON p.reservation_id = r.reservation_id
-=======
             s.service_name, ads.additional_service_name, i.total_payment, i.created_at, p.payment_status,
             CASE WHEN p.payment_status = 'refunded' THEN 'refunded'
                  ELSE 'waiting' END AS state
@@ -111,7 +81,6 @@ try {
         JOIN service s ON s.service_id = r.service_id
         LEFT JOIN additional_service ads ON ads.additional_service_id = r.additional_service_id
         JOIN payment p ON p.reservation_id = r.reservation_id
->>>>>>> 4328a1ff32848deaf3250284469f68df37c22c4c
         WHERE " . implode(' AND ', $where) . ' ORDER BY i.created_at DESC');
     $stmt->execute($params);
     $refunds = $stmt->fetchAll(PDO::FETCH_ASSOC);
