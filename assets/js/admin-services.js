@@ -1,6 +1,15 @@
 initAdminShell('services', ['Studio Management', 'Administration Portal', 'Services']);
 
 const serviceForm = document.getElementById('update-form');
+const serviceActionForm = document.getElementById('service-action-form');
+const serviceActionType = document.getElementById('service-action-type');
+const serviceActionId = document.getElementById('service-action-id');
+
+function submitServiceAction(action, id) {
+  serviceActionType.value = action;
+  serviceActionId.value = id;
+  serviceActionForm.requestSubmit();
+}
 
 document.getElementById('svc-body').addEventListener('click', async event => {
   const button = event.target.closest('[data-act]');
@@ -17,16 +26,48 @@ document.getElementById('svc-body').addEventListener('click', async event => {
     return;
   }
 
-  const confirmed = await confirmDialog({
-    title: 'Nonaktifkan layanan?',
-    message: `"${button.dataset.name}" tidak akan tampil lagi di halaman booking.`,
-    okLabel: 'Nonaktifkan',
-    danger: true,
-  });
-  if (!confirmed) return;
-  document.getElementById('deactivate-id').value = button.dataset.id;
-  document.getElementById('deactivate-form').requestSubmit();
+  if (button.dataset.act === 'deactivate') {
+    const confirmed = await confirmDialog({
+      title: 'Nonaktifkan layanan?',
+      message: `"${button.dataset.name}" akan dipindahkan ke daftar Layanan Tidak Aktif dan tidak tampil di halaman booking.`,
+      okLabel: 'Nonaktifkan',
+      danger: false,
+    });
+    if (!confirmed) return;
+    submitServiceAction('deactivate', button.dataset.id);
+  }
 });
+
+const inactiveBody = document.getElementById('inactive-svc-body');
+if (inactiveBody) {
+  inactiveBody.addEventListener('click', async event => {
+    const button = event.target.closest('[data-act]');
+    if (!button) return;
+
+    if (button.dataset.act === 'activate') {
+      const confirmed = await confirmDialog({
+        title: 'Aktifkan kembali layanan?',
+        message: `"${button.dataset.name}" akan tampil kembali di halaman booking pelanggan.`,
+        okLabel: 'Aktifkan',
+        danger: false,
+      });
+      if (!confirmed) return;
+      submitServiceAction('activate', button.dataset.id);
+      return;
+    }
+
+    if (button.dataset.act === 'delete') {
+      const confirmed = await confirmDialog({
+        title: 'Hapus layanan permanen?',
+        message: `"${button.dataset.name}" akan dihapus permanen dari database dan tidak dapat dikembalikan.`,
+        okLabel: 'Hapus permanen',
+        danger: true,
+      });
+      if (!confirmed) return;
+      submitServiceAction('delete', button.dataset.id);
+    }
+  });
+}
 
 document.getElementById('f-price').addEventListener('input', event => {
   const value = digitsOnly(event.target.value);

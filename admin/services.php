@@ -24,7 +24,56 @@ if ($requestMethod === 'POST') {
             $stmt = $pdo->prepare("UPDATE service SET status = 'inactive', updated_at = CURRENT_TIMESTAMP WHERE service_id = :id AND status = 'active'");
             $stmt->execute(['id' => $serviceId]);
             if ($stmt->rowCount() === 0) throw new InvalidArgumentException('Layanan aktif tidak ditemukan.');
-            $_SESSION['admin_flash'] = 'Layanan berhasil dinonaktifkan.';
+            $_SESSION['admin_flash'] = 'Layanan berhasil dinonaktifkan dan dipindahkan ke daftar layanan tidak aktif.';
+            header('Location: services.php');
+            exit;
+        }
+
+        if ($action === 'activate') {
+            $serviceId = filter_var($_POST['service_id'] ?? null, FILTER_VALIDATE_INT);
+            if (!$serviceId || $serviceId < 1) {
+                throw new InvalidArgumentException('ID layanan tidak valid.');
+            }
+            $stmt = $pdo->prepare("UPDATE service SET status = 'active', updated_at = CURRENT_TIMESTAMP WHERE service_id = :id AND status = 'inactive'");
+            $stmt->execute(['id' => $serviceId]);
+            if ($stmt->rowCount() === 0) throw new InvalidArgumentException('Layanan tidak aktif tidak ditemukan.');
+            $_SESSION['admin_flash'] = 'Layanan berhasil diaktifkan kembali.';
+            header('Location: services.php');
+            exit;
+        }
+
+        if ($action === 'delete') {
+            $serviceId = filter_var($_POST['service_id'] ?? null, FILTER_VALIDATE_INT);
+            if (!$serviceId || $serviceId < 1) {
+                throw new InvalidArgumentException('ID layanan tidak valid.');
+            }
+            $pdo->beginTransaction();
+            $checkStmt = $pdo->prepare("SELECT service_id FROM service WHERE service_id = :id AND status = 'inactive' FOR UPDATE");
+            $checkStmt->execute(['id' => $serviceId]);
+            if (!$checkStmt->fetchColumn()) {
+                throw new InvalidArgumentException('Hanya layanan tidak aktif yang dapat dihapus.');
+            }
+
+            $resCountStmt = $pdo->prepare('SELECT COUNT(*) FROM reservation WHERE service_id = :id');
+            $resCountStmt->execute(['id' => $serviceId]);
+            if ((int) $resCountStmt->fetchColumn() > 0) {
+                throw new InvalidArgumentException('Layanan tidak dapat dihapus permanen karena masih tercatat pada riwayat reservasi. Biarkan layanan tetap berstatus tidak aktif.');
+            }
+
+            $addResCountStmt = $pdo->prepare('SELECT COUNT(*) FROM reservation r JOIN additional_service ads ON ads.additional_service_id = r.additional_service_id WHERE ads.service_id = :id');
+            $addResCountStmt->execute(['id' => $serviceId]);
+            if ((int) $addResCountStmt->fetchColumn() > 0) {
+                throw new InvalidArgumentException('Layanan tidak dapat dihapus permanen karena layanan tambahannya masih tercatat pada riwayat reservasi.');
+            }
+
+            $delAddStmt = $pdo->prepare('DELETE FROM additional_service WHERE service_id = :id');
+            $delAddStmt->execute(['id' => $serviceId]);
+
+            $delStmt = $pdo->prepare("DELETE FROM service WHERE service_id = :id AND status = 'inactive'");
+            $delStmt->execute(['id' => $serviceId]);
+            $pdo->commit();
+
+            $_SESSION['admin_flash'] = 'Layanan berhasil dihapus permanen.';
             header('Location: services.php');
             exit;
         }
@@ -53,22 +102,28 @@ if ($requestMethod === 'POST') {
         header('Location: services.php');
         exit;
     } catch (InvalidArgumentException $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
         $pageError = $e->getMessage();
         $reopenEdit = $action === 'update';
     } catch (PDOException $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
         error_log('Admin service form error: ' . $e->getMessage());
-        $pageError = 'Perubahan layanan gagal disimpan.';
+        $pageError = $e->getCode() === '23503'
+            ? 'Layanan tidak dapat dihapus permanen karena masih terhubung dengan data lain.'
+            : 'Perubahan layanan gagal disimpan.';
         $reopenEdit = $action === 'update';
     }
 }
 
+$services = [];
+$inactiveServices = [];
 try {
     if ($query === '') {
-        $stmt = $pdo->query("SELECT service_id, service_name, description, price, duration_minutes FROM service WHERE status = 'active' ORDER BY service_name");
+        $stmt = $pdo->query("SELECT service_id, service_name, description, price, duration_minutes, status FROM service WHERE status IN ('active', 'inactive') ORDER BY service_name");
     } else {
-        $stmt = $pdo->prepare("SELECT service_id, service_name, description, price, duration_minutes
+        $stmt = $pdo->prepare("SELECT service_id, service_name, description, price, duration_minutes, status
             FROM service
-            WHERE status = 'active'
+            WHERE status IN ('active', 'inactive')
               AND (
                 to_tsvector('simple', COALESCE(service_name, '') || ' ' || COALESCE(description, '')) @@ websearch_to_tsquery('simple', :search_query)
                 OR service_name ILIKE :partial_name
@@ -81,10 +136,17 @@ try {
             'partial_description' => '%' . $query . '%',
         ]);
     }
-    $services = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        if ($row['status'] === 'inactive') {
+            $inactiveServices[] = $row;
+        } else {
+            $services[] = $row;
+        }
+    }
 } catch (PDOException $e) {
     error_log('Admin service list page error: ' . $e->getMessage());
     $services = [];
+    $inactiveServices = [];
     $pageError = 'Daftar layanan gagal dimuat.';
 }
 
@@ -112,20 +174,23 @@ $adminPageScript = '../assets/js/admin-services.js';
         <?php if ($query !== ''): ?><a id="clear-search" href="services.php" class="text-slate-400 hover:text-slate-700" aria-label="Hapus pencarian"><span class="material-symbols-outlined text-[18px]">close</span></a><?php endif; ?>
         <button type="submit" class="rounded-lg bg-[#0d3b36] px-3 py-2 text-xs font-semibold text-white">Cari</button>
       </form>
-      <span id="total-chip" class="px-3 py-2 rounded-lg bg-indigo-50 text-xs font-semibold text-slate-700">Menampilkan <?= count($services) ?> layanan</span>
-      <span class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-emerald-100 text-xs font-semibold text-emerald-900">
-        <span class="w-1.5 h-1.5 rounded-full bg-emerald-700"></span>Data dari database
-      </span>
+      <span id="total-chip" class="px-3 py-2 rounded-lg bg-indigo-50 text-xs font-semibold text-slate-700">Menampilkan <?= count($services) ?> layanan aktif</span>
     </div>
     <?php if ($pageError !== ''): ?><p class="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700"><?= $escape($pageError) ?></p><?php endif; ?>
     <?php if ($flashMessage !== ''): ?><p class="mt-4 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800"><?= $escape($flashMessage) ?></p><?php endif; ?>
 
     <section class="bg-white rounded-2xl shadow-sm mt-5 overflow-hidden">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-5">
+        <div>
+          <h2 class="text-lg font-bold">Layanan Aktif</h2>
+          <p class="mt-1 text-sm text-slate-500">Layanan yang sedang tampil dan dapat dipilih pelanggan di halaman booking.</p>
+        </div>
+        <span class="rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800"><?= count($services) ?> aktif</span>
+      </div>
       <div class="overflow-x-auto">
-        <table class="w-full text-sm min-w-[900px]">
+        <table class="w-full text-sm min-w-[820px]">
           <thead class="bg-indigo-50/60 text-[11px] tracking-wider text-slate-500 uppercase">
             <tr>
-              <th class="text-left font-semibold px-4 py-3 w-14">#</th>
               <th class="text-left font-semibold px-4 py-3">Service Name</th>
               <th class="text-left font-semibold px-4 py-3">Description</th>
               <th class="text-center font-semibold px-4 py-3">Durasi</th>
@@ -135,18 +200,61 @@ $adminPageScript = '../assets/js/admin-services.js';
           </thead>
           <tbody id="svc-body" class="divide-y divide-slate-100">
             <?php if ($services === []): ?>
-              <tr><td colspan="6" class="px-4 py-10 text-center text-slate-500">Belum ada layanan aktif.</td></tr>
+              <tr><td colspan="5" class="px-4 py-10 text-center text-slate-500">Belum ada layanan aktif.</td></tr>
             <?php else: foreach ($services as $service): ?>
               <tr class="service-row hover:bg-slate-50" data-name="<?= $escape($service['service_name']) ?>" data-description="<?= $escape($service['description'] ?? '') ?>">
-                <td class="px-4 py-5 text-slate-400"><?= str_pad((string) $service['service_id'], 2, '0', STR_PAD_LEFT) ?></td>
                 <td class="px-4 py-5 font-semibold w-52 service-name"><?= $escape($service['service_name']) ?></td>
                 <td class="px-4 py-5 text-xs text-slate-600 max-w-sm service-description"><?= $escape($service['description'] ?? '-') ?></td>
                 <td class="px-4 py-5 text-center whitespace-nowrap"><?= (int) $service['duration_minutes'] ?> menit</td>
                 <td class="px-4 py-5 text-right font-bold whitespace-nowrap service-price">Rp <?= number_format((float) $service['price'], 0, ',', '.') ?></td>
                 <td class="px-4 py-5">
-                  <div class="flex items-center justify-end gap-3">
+                  <div class="flex items-center justify-end gap-2">
                     <button type="button" data-act="edit" data-id="<?= (int) $service['service_id'] ?>" data-name="<?= $escape($service['service_name']) ?>" data-price="<?= $escape($service['price']) ?>" data-description="<?= $escape($service['description'] ?? '') ?>" data-duration="<?= (int) $service['duration_minutes'] ?>" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-100 text-emerald-900 text-xs font-semibold hover:bg-emerald-200"><span class="material-symbols-outlined text-[16px]">edit</span>Update</button>
-                    <button type="button" data-act="deactivate" data-id="<?= (int) $service['service_id'] ?>" data-name="<?= $escape($service['service_name']) ?>" class="p-1 text-slate-500 hover:text-red-600" aria-label="Arsipkan" title="Nonaktifkan layanan"><span class="material-symbols-outlined text-[20px]">inventory_2</span></button>
+                    <button type="button" data-act="deactivate" data-id="<?= (int) $service['service_id'] ?>" data-name="<?= $escape($service['service_name']) ?>" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 text-amber-800 text-xs font-semibold hover:bg-amber-100"><span class="material-symbols-outlined text-[16px]">inventory_2</span>Nonaktifkan</button>
+                  </div>
+                </td>
+              </tr>
+            <?php endforeach; endif; ?>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="bg-white rounded-2xl shadow-sm mt-6 overflow-hidden">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-5">
+        <div>
+          <h2 class="text-lg font-bold">Layanan Tidak Aktif</h2>
+          <p class="mt-1 text-sm text-slate-500">Layanan ini disembunyikan dari halaman booking. Anda dapat mengaktifkannya kembali atau menghapusnya permanen.</p>
+        </div>
+        <span class="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600"><?= count($inactiveServices) ?> tidak aktif</span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm min-w-[820px]">
+          <thead class="bg-slate-50 text-[11px] tracking-wider text-slate-500 uppercase">
+            <tr>
+              <th class="text-left font-semibold px-4 py-3">Service Name</th>
+              <th class="text-left font-semibold px-4 py-3">Description</th>
+              <th class="text-center font-semibold px-4 py-3">Durasi</th>
+              <th class="text-right font-semibold px-4 py-3">Price</th>
+              <th class="text-right font-semibold px-4 py-3">Action</th>
+            </tr>
+          </thead>
+          <tbody id="inactive-svc-body" class="divide-y divide-slate-100">
+            <?php if ($inactiveServices === []): ?>
+              <tr><td colspan="5" class="px-4 py-10 text-center text-slate-500">Tidak ada layanan yang dinonaktifkan.</td></tr>
+            <?php else: foreach ($inactiveServices as $service): ?>
+              <tr class="service-row hover:bg-slate-50">
+                <td class="px-4 py-5 font-semibold w-52 text-slate-600">
+                  <p><?= $escape($service['service_name']) ?></p>
+                  <span class="mt-1 inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">Tidak aktif</span>
+                </td>
+                <td class="px-4 py-5 text-xs text-slate-500 max-w-sm"><?= $escape($service['description'] ?? '-') ?></td>
+                <td class="px-4 py-5 text-center whitespace-nowrap text-slate-500"><?= (int) $service['duration_minutes'] ?> menit</td>
+                <td class="px-4 py-5 text-right font-semibold whitespace-nowrap text-slate-600">Rp <?= number_format((float) $service['price'], 0, ',', '.') ?></td>
+                <td class="px-4 py-5">
+                  <div class="flex items-center justify-end gap-2">
+                    <button type="button" data-act="activate" data-id="<?= (int) $service['service_id'] ?>" data-name="<?= $escape($service['service_name']) ?>" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-900 text-xs font-semibold hover:bg-emerald-100"><span class="material-symbols-outlined text-[16px]">check_circle</span>Aktifkan</button>
+                    <button type="button" data-act="delete" data-id="<?= (int) $service['service_id'] ?>" data-name="<?= $escape($service['service_name']) ?>" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-50 text-red-700 text-xs font-semibold hover:bg-red-100"><span class="material-symbols-outlined text-[16px]">delete</span>Hapus</button>
                   </div>
                 </td>
               </tr>
@@ -204,10 +312,10 @@ $adminPageScript = '../assets/js/admin-services.js';
     </form>
   </div>
 
-  <form id="deactivate-form" method="post" action="services.php" class="hidden">
+  <form id="service-action-form" method="post" action="services.php" class="hidden">
     <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
-    <input type="hidden" name="action" value="deactivate">
-    <input type="hidden" id="deactivate-id" name="service_id">
+    <input type="hidden" id="service-action-type" name="action" value="deactivate">
+    <input type="hidden" id="service-action-id" name="service_id">
   </form>
 
 <?php require __DIR__ . '/includes/footer.php'; ?>
