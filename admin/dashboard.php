@@ -76,7 +76,7 @@ try {
             'id_query' => $query,
         ];
     }
-    $stmt = $pdo->prepare("SELECT r.reservation_id, r.reservation_status, u.full_name, u.phone_number, s.service_name, r.service_price, ts.slot_date, ts.start_time, i.total_payment, p.payment_status, p.payment_type FROM reservation r JOIN users u ON u.user_id = r.user_id JOIN service s ON s.service_id = r.service_id JOIN time_slot ts ON ts.slot_id = r.slot_id LEFT JOIN invoice i ON i.reservation_id = r.reservation_id LEFT JOIN payment p ON p.reservation_id = r.reservation_id WHERE " . implode(' AND ', $where) . ' ORDER BY ts.start_time, r.reservation_id');
+    $stmt = $pdo->prepare("SELECT r.reservation_id, r.reservation_status, r.customer_message, u.full_name, u.phone_number, s.service_name, r.service_price, ts.slot_date, ts.start_time, i.total_payment, p.payment_status, p.payment_type FROM reservation r JOIN users u ON u.user_id = r.user_id JOIN service s ON s.service_id = r.service_id JOIN time_slot ts ON ts.slot_id = r.slot_id LEFT JOIN invoice i ON i.reservation_id = r.reservation_id LEFT JOIN payment p ON p.reservation_id = r.reservation_id WHERE " . implode(' AND ', $where) . ' ORDER BY ts.start_time, r.reservation_id');
     $stmt->execute($params);
     $reservations = $stmt->fetchAll(PDO::FETCH_ASSOC);
 } catch (PDOException $e) {
@@ -194,7 +194,8 @@ $adminPageScript = '../assets/js/admin-dashboard.js';
                   data-phone="<?= $escape($reservation['phone_number']) ?>" data-service="<?= $escape($reservation['service_name']) ?>"
                   data-date="<?= $escape($reservation['slot_date']) ?>" data-time="<?= $escape($time) ?>"
                   data-price="<?= $escape($reservation['total_payment'] ?? $reservation['service_price'] ?? 0) ?>"
-                  data-paid="<?= $paid ? '1' : '0' ?>" data-status="<?= $cancelled ? 'Dibatalkan' : 'Aktif' ?>">
+                  data-paid="<?= $paid ? '1' : '0' ?>" data-status="<?= $cancelled ? 'Dibatalkan' : 'Aktif' ?>"
+                  data-message="<?= $escape($reservation['customer_message'] ?? '') ?>">
                 <td class="px-4 py-4"><p class="font-semibold <?= $cancelled ? 'line-through' : 'text-slate-900' ?>"><?= $escape($reservation['full_name']) ?></p><p class="text-xs text-slate-500"><?= $escape($date) ?> • <?= $escape($time) ?> WIB</p></td>
                 <td class="px-4 py-4 font-mono text-xs"><?= $escape($reservation['phone_number']) ?></td>
                 <td class="px-4 py-4"><p class="font-semibold <?= $cancelled ? 'line-through' : 'text-slate-900' ?>"><?= $escape($reservation['service_name']) ?></p><p class="text-xs text-slate-500">Reservasi #<?= (int) $reservation['reservation_id'] ?></p></td>
