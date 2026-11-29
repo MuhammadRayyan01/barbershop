@@ -146,6 +146,16 @@ try {
         }
 
         if (
+            $field === 'full_name' &&
+            preg_match('/^[\p{L}\p{M}]+(?:[ \t]+[\p{L}\p{M}]+)*$/u', $value) !== 1
+        ) {
+            jsonResponse(422, [
+                'success' => false,
+                'message' => 'Full name may only contain letters and spaces.'
+            ]);
+        }
+
+        if (
             $field === 'email' &&
             !filter_var($value, FILTER_VALIDATE_EMAIL)
         ) {
@@ -255,6 +265,13 @@ try {
             jsonResponse(422, [
                 'success' => false,
                 'message' => 'New password cannot exceed 72 characters.'
+            ]);
+        }
+
+        if (password_verify($newPassword, $currentProfile['password_hash'])) {
+            jsonResponse(422, [
+                'success' => false,
+                'message' => 'The new password must be different from your current password.'
             ]);
         }
 

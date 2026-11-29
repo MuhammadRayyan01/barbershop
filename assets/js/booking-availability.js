@@ -15,8 +15,17 @@
     const selectedServiceInput =
         document.getElementById('selected-service-id');
 
+    const selectedAdditionalServiceInput =
+        document.getElementById('selected-additional-service-id');
+
+    const additionalServiceButtons =
+        document.querySelectorAll('.additional-service-option');
+
     const selectedSlotInput =
         document.getElementById('selected-slot-id');
+
+    const customerMessageInput = document.getElementById('customer-message');
+    const customerMessageCount = document.getElementById('customer-message-count');
 
     const continueButton =
         document.getElementById('continue-booking');
@@ -44,11 +53,7 @@
         holdTimer: null
     };
 
-    /*
-    |--------------------------------------------------------------------------
-    | Helpers
-    |--------------------------------------------------------------------------
-    */
+    // Helpers
 
     function getLocalDate() {
         const parts = new Intl.DateTimeFormat('en-CA', {
@@ -85,7 +90,7 @@
     }
 
     function formatDate(date) {
-        return new Intl.DateTimeFormat('id-ID', {
+        return new Intl.DateTimeFormat('en-GB', {
             weekday: 'long',
             day: 'numeric',
             month: 'long',
@@ -145,10 +150,17 @@
 
     function updateSummary() {
         if (summaryText) {
-            summaryText.textContent =
+            const dateSummary =
                 state.date && state.time
-                    ? `${formatDate(state.date)} pukul ${state.time} WIB.`
-                    : 'Pilih tanggal dan waktu reservasi.';
+                    ? `${formatDate(state.date)} at ${state.time} WIB.`
+                    : 'Select a reservation date and time.';
+            const selectedAddon = document.querySelector(
+                '.additional-service-option[aria-pressed="true"]'
+            );
+            const addonSummary = selectedAddon?.dataset.additionalServiceId
+                ? ` Additional service: ${selectedAddon.querySelector('.text-sm.font-bold')?.textContent.trim() || 'Selected'}.`
+                : '';
+            summaryText.textContent = dateSummary + addonSummary;
         }
 
         updateContinueButton();
@@ -179,12 +191,14 @@
         continueButton.classList.toggle('cursor-not-allowed', !canContinue);
 
         continueButton.textContent = state.creatingHold
-            ? 'Menyiapkan reservasi...'
-            : 'Lanjut ke Pembayaran →';
+            ? 'Preparing reservation...'
+            : 'Continue to Payment →';
     }
 
     function setBookingControlsDisabled(disabled) {
         dateInput.disabled = disabled;
+        if (customerMessageInput) customerMessageInput.disabled = disabled;
+        additionalServiceButtons.forEach(button => { button.disabled = disabled; });
 
         serviceButtons.forEach(button => {
             button.disabled = disabled;
@@ -223,11 +237,61 @@
         });
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | API request helper
-    |--------------------------------------------------------------------------
-    */
+    function updateAdditionalServices(serviceId, selectedId = '') {
+        if (!additionalServiceButtons.length) return;
+
+        let selectedIsAvailable = false;
+        additionalServiceButtons.forEach(button => {
+            const id = button.dataset.additionalServiceId || '';
+            const optionServiceId = button.dataset.serviceId || '';
+            if (!id) {
+                button.classList.remove('hidden');
+                if (!selectedId) selectedIsAvailable = true;
+                return;
+            }
+
+            const available = String(optionServiceId) === String(serviceId);
+            button.classList.toggle('hidden', !available);
+            if (available && String(id) === String(selectedId)) {
+                selectedIsAvailable = true;
+            }
+        });
+
+        const activeId = selectedIsAvailable ? String(selectedId || '') : '';
+        if (selectedAdditionalServiceInput) {
+            selectedAdditionalServiceInput.value = activeId;
+        }
+
+        additionalServiceButtons.forEach(button => {
+            const selected = (button.dataset.additionalServiceId || '') === activeId;
+            button.setAttribute('aria-pressed', selected ? 'true' : 'false');
+            button.classList.remove('border-2', 'border-[#0d3b36]', 'border', 'border-gray-200');
+            button.classList.add(...(selected
+                ? ['border-2', 'border-[#0d3b36]']
+                : ['border', 'border-gray-200']));
+        });
+
+        const hasOptions = Array.from(additionalServiceButtons).some(
+            button => button.dataset.additionalServiceId && !button.classList.contains('hidden')
+        );
+        document.getElementById('additional-service-empty')?.classList.toggle('hidden', hasOptions);
+        additionalServiceButtons.forEach(button => {
+            button.disabled = !button.dataset.additionalServiceId && !hasOptions || Boolean(state.activeHold);
+        });
+        updateSummary();
+    }
+
+    additionalServiceButtons.forEach(button => {
+        button.addEventListener('click', () => {
+            if (state.activeHold || state.creatingHold || state.releasingHold || button.classList.contains('hidden')) return;
+            updateAdditionalServices(
+                state.serviceId,
+                button.dataset.additionalServiceId || ''
+            );
+        });
+    });
+
+    // API request helper
 
     async function apiRequest(url, options = {}) {
         const response = await fetch(url, {
@@ -260,7 +324,7 @@
     async function postBookingAction(body) {
         if (!csrfInput?.value) {
             throw new Error(
-                'Token keamanan tidak ditemukan. Muat ulang halaman.'
+                'Security token not found. Please reload the page.'
             );
         }
 
@@ -274,11 +338,7 @@
         });
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Existing booking hold panel
-    |--------------------------------------------------------------------------
-    */
+    // Existing booking hold panel
 
     function createHoldPanel() {
         let panel = document.getElementById('active-booking-panel');
@@ -325,12 +385,12 @@
 
         const title = document.createElement('h2');
         title.className = 'text-lg font-bold text-gray-900';
-        title.textContent = 'Booking Anda Sebelumnya';
+        title.textContent = 'Your Active Booking Hold';
 
         const badge = document.createElement('span');
         badge.className =
             'rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700';
-        badge.textContent = 'Menunggu pembayaran';
+        badge.textContent = 'Awaiting payment';
 
         heading.append(title, badge);
         panel.append(heading);
@@ -338,21 +398,21 @@
         const details = document.createElement('div');
         details.className = 'divide-y divide-gray-100';
 
-        addDetailRow(details, 'Layanan', hold.service_name);
+        addDetailRow(details, 'Service', hold.service_name);
         addDetailRow(
             details,
-            'Layanan tambahan',
-            hold.additional_service_name || 'Tidak ada'
+            'Additional service',
+            hold.additional_service_name || 'None'
         );
-        addDetailRow(details, 'Tanggal', formatDate(hold.slot_date));
+        addDetailRow(details, 'Date', formatDate(hold.slot_date));
         addDetailRow(
             details,
-            'Waktu',
+            'Time',
             `${formatTime(hold.start_time)} - ${formatTime(hold.end_time)} WIB`
         );
         addDetailRow(
             details,
-            'Total pembayaran',
+            'Total payment',
             formatRupiah(hold.total_amount)
         );
 
@@ -363,7 +423,7 @@
             'mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800';
 
         const expiryLabel = document.createElement('span');
-        expiryLabel.textContent = 'Waktu tersisa: ';
+        expiryLabel.textContent = 'Time remaining: ';
 
         const countdown = document.createElement('strong');
         countdown.id = 'booking-hold-countdown';
@@ -379,7 +439,7 @@
         continueExistingButton.type = 'button';
         continueExistingButton.className =
             'rounded-xl bg-[#0d3b36] px-4 py-3 text-sm font-semibold text-white hover:opacity-90';
-        continueExistingButton.textContent = 'Lanjutkan Booking';
+        continueExistingButton.textContent = 'Continue Booking';
 
         continueExistingButton.addEventListener('click', () => {
             continueWithExistingHold();
@@ -389,7 +449,7 @@
         chooseAnotherButton.type = 'button';
         chooseAnotherButton.className =
             'rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50';
-        chooseAnotherButton.textContent = 'Pilih Waktu Lain';
+        chooseAnotherButton.textContent = 'Choose Another Time';
 
         chooseAnotherButton.addEventListener('click', () => {
             releaseExistingHold();
@@ -465,7 +525,7 @@
         }
 
         showMessage(
-            'Waktu penahanan booking telah habis. Silakan pilih jadwal kembali.'
+            'Your booking hold has expired. Please select a time slot again.'
         );
 
         updateSummary();
@@ -489,11 +549,7 @@
         window.location.href = 'confirmation.php';
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Retrieve existing active hold from backend
-    |--------------------------------------------------------------------------
-    */
+    // Retrieve existing active hold from backend
 
     async function retrieveActiveHold() {
         const payload = await postBookingAction({
@@ -508,7 +564,7 @@
         }
 
         if (!hold.hold_token || !hold.expires_at) {
-            throw new Error('Data booking aktif dari server tidak lengkap.');
+            throw new Error('Incomplete active booking data returned by server.');
         }
 
         const expiry = new Date(hold.expires_at).getTime();
@@ -524,6 +580,14 @@
         state.time = formatTime(hold.start_time);
         state.slotId = String(hold.slot_id);
         state.serviceId = String(hold.service_id);
+        updateAdditionalServices(state.serviceId, hold.additional_service_id || '');
+
+        if (customerMessageInput) {
+            customerMessageInput.value = hold.customer_message || '';
+            if (customerMessageCount) {
+                customerMessageCount.textContent = String(customerMessageInput.value.length);
+            }
+        }
 
         dateInput.value = state.date;
 
@@ -547,11 +611,9 @@
         return true;
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Service selection
-    |--------------------------------------------------------------------------
-    */
+
+    // Service selection
+
 
     serviceButtons.forEach(button => {
         button.addEventListener('click', () => {
@@ -570,6 +632,7 @@
             }
 
             selectServiceButton(state.serviceId);
+            updateAdditionalServices(state.serviceId);
             updateContinueButton();
         });
     });
@@ -582,11 +645,11 @@
         ? String(initialServiceId)
         : '';
 
-    /*
-    |--------------------------------------------------------------------------
-    | Retrieve availability
-    |--------------------------------------------------------------------------
-    */
+    updateAdditionalServices(state.serviceId);
+
+
+    // Retrieve availability
+
 
     async function loadAvailability() {
         if (!state.date || state.loading) return;
@@ -621,7 +684,7 @@
                 'col-span-full rounded-xl bg-red-50 p-4 text-sm text-red-700';
 
             message.textContent =
-                'Gagal memuat ketersediaan jadwal. Silakan coba lagi.';
+                'Failed to load schedule availability. Please try again.';
 
             timeGroup.append(message);
 
@@ -631,11 +694,7 @@
         }
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Render available time slots
-    |--------------------------------------------------------------------------
-    */
+    // Render available time slots
 
     function renderSlots() {
         timeGroup.replaceChildren();
@@ -703,17 +762,17 @@
 
             const endLabel = document.createElement('span');
             endLabel.className = 'mt-1 block text-[10px]';
-            endLabel.textContent = `sampai ${endTime}`;
+            endLabel.textContent = `until ${endTime}`;
 
             const capacityLabel = document.createElement('span');
             capacityLabel.className = 'mt-1 block text-[10px]';
 
             capacityLabel.textContent = available
-                ? `${slot.available_count} kapasitas tersisa`
+                ? `${slot.available_count} slots left`
                 : (
                     slot.is_available
-                        ? 'Penuh'
-                        : 'Tidak tersedia'
+                        ? 'Full'
+                        : 'Unavailable'
                 );
 
             button.append(timeLabel, endLabel, capacityLabel);
@@ -741,18 +800,19 @@
             'col-span-full mt-2 text-[11px] text-gray-500';
 
         information.textContent =
+<<<<<<< HEAD
             'Setiap slot berdurasi 1 jam dengan kapasitas maksimal 3 pelanggan.';
+=======
+            'Each slot is 1 hour long. Hourly capacity reflects the number of barbers on duty.';
+>>>>>>> 4328a1ff32848deaf3250284469f68df37c22c4c
 
         timeGroup.append(information);
 
         updateSummary();
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Time selection
-    |--------------------------------------------------------------------------
-    */
+    //Time selection
+
 
     timeGroup.addEventListener('click', event => {
         const button = event.target.closest('button.time-btn');
@@ -776,11 +836,9 @@
         renderSlots();
     });
 
-    /*
-    |--------------------------------------------------------------------------
-    | Date selection
-    |--------------------------------------------------------------------------
-    */
+
+    //Date selection
+
 
     dateInput.min = getLocalDate();
 
@@ -806,18 +864,73 @@
         loadAvailability();
     });
 
-    /*
-    |--------------------------------------------------------------------------
-    | Release existing hold
-    |--------------------------------------------------------------------------
-    */
+    // Release existing hold
+
+
+    function confirmReleaseHold() {
+        return new Promise(resolve => {
+            const overlay = document.createElement('div');
+            overlay.className = 'fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4';
+            overlay.setAttribute('role', 'presentation');
+
+            const modal = document.createElement('div');
+            modal.className = 'w-full max-w-sm space-y-4 rounded-2xl bg-white p-6 text-[#0d3b36] shadow-xl';
+            modal.setAttribute('role', 'dialog');
+            modal.setAttribute('aria-modal', 'true');
+            modal.setAttribute('aria-labelledby', 'release-hold-title');
+            modal.setAttribute('aria-describedby', 'release-hold-description');
+
+            const title = document.createElement('h2');
+            title.id = 'release-hold-title';
+            title.className = 'text-lg font-bold';
+            title.textContent = 'Choose another time?';
+
+            const description = document.createElement('p');
+            description.id = 'release-hold-description';
+            description.className = 'text-sm text-gray-600';
+            description.textContent = 'Your previous booking hold will be released so you can pick another time.';
+
+            const actions = document.createElement('div');
+            actions.className = 'flex justify-end gap-2';
+
+            const cancelButton = document.createElement('button');
+            cancelButton.type = 'button';
+            cancelButton.className = 'px-4 py-2 text-sm font-semibold hover:bg-gray-50 rounded-lg';
+            cancelButton.textContent = 'Cancel';
+
+            const confirmButton = document.createElement('button');
+            confirmButton.type = 'button';
+            confirmButton.className = 'rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700';
+            confirmButton.textContent = 'Yes, Choose Another Time';
+
+            actions.append(cancelButton, confirmButton);
+            modal.append(title, description, actions);
+            overlay.appendChild(modal);
+            document.body.appendChild(overlay);
+
+            const close = confirmed => {
+                document.removeEventListener('keydown', onKeydown);
+                overlay.remove();
+                resolve(confirmed);
+            };
+            const onKeydown = event => {
+                if (event.key === 'Escape') close(false);
+            };
+
+            cancelButton.addEventListener('click', () => close(false));
+            confirmButton.addEventListener('click', () => close(true));
+            overlay.addEventListener('click', event => {
+                if (event.target === overlay) close(false);
+            });
+            document.addEventListener('keydown', onKeydown);
+            cancelButton.focus();
+        });
+    }
 
     async function releaseExistingHold() {
         if (!state.activeHold || state.releasingHold) return;
 
-        const confirmed = window.confirm(
-            'Booking sebelumnya akan dilepas. Apakah Anda ingin memilih waktu lain?'
-        );
+        const confirmed = await confirmReleaseHold();
 
         if (!confirmed) return;
 
@@ -830,7 +943,7 @@
 
         if (chooseAnotherButton) {
             chooseAnotherButton.disabled = true;
-            chooseAnotherButton.textContent = 'Melepas booking...';
+            chooseAnotherButton.textContent = 'Releasing hold...';
         }
 
         try {
@@ -857,7 +970,7 @@
 
             clearMessage();
             showMessage(
-                'Booking sebelumnya berhasil dilepas. Silakan pilih waktu baru.',
+                'Previous booking hold released. Please choose a new time.',
                 'success'
             );
 
@@ -876,11 +989,8 @@
         }
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Create five-minute hold
-    |--------------------------------------------------------------------------
-    */
+
+    //Create five-minute hold
 
     async function createBookingHold() {
         if (
@@ -893,7 +1003,7 @@
 
         if (!state.serviceId || !state.slotId || !state.date) {
             showMessage(
-                'Pilih layanan, tanggal, dan waktu terlebih dahulu.'
+                'Please select a service, date, and time first.'
             );
             return;
         }
@@ -908,7 +1018,10 @@
                 action: 'create_hold',
                 slot_id: Number(state.slotId),
                 service_id: Number(state.serviceId),
-                additional_service_id: null
+                additional_service_id: selectedAdditionalServiceInput?.value
+                    ? Number(selectedAdditionalServiceInput.value)
+                    : null,
+                customer_message: customerMessageInput?.value.trim() || ''
             });
 
             const hold = payload.data;
@@ -922,7 +1035,7 @@
             saveHoldToSession(hold);
 
             showMessage(
-                'Jadwal berhasil ditahan selama 5 menit. Melanjutkan...',
+                'Slot reserved for 5 minutes. Continuing...',
                 'success'
             );
 
@@ -940,11 +1053,7 @@
         }
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Form submission
-    |--------------------------------------------------------------------------
-    */
+    // Form submission
 
     bookingForm.addEventListener('submit', event => {
         event.preventDefault();
@@ -957,11 +1066,13 @@
         createBookingHold();
     });
 
-    /*
-    |--------------------------------------------------------------------------
-    | Initial page setup
-    |--------------------------------------------------------------------------
-    */
+    customerMessageInput?.addEventListener('input', () => {
+        if (customerMessageCount) {
+            customerMessageCount.textContent = String(customerMessageInput.value.length);
+        }
+    });
+
+    // Initial page setup
 
     async function initializeBookingPage() {
         dateInput.min = getLocalDate();
@@ -985,7 +1096,7 @@
             console.error('Active hold retrieval error:', error);
 
             showMessage(
-                'Gagal memeriksa booking sebelumnya. Silakan muat ulang halaman.'
+                'Failed to check previous booking hold. Please reload the page.'
             );
 
             dateInput.value = initialDate;
@@ -1004,11 +1115,7 @@
         }
     }, REFRESH_INTERVAL);
 
-    /*
-    |--------------------------------------------------------------------------
-    | Browser navigation
-    |--------------------------------------------------------------------------
-    */
+    // Browser navigation
 
     window.addEventListener('pageshow', event => {
         if (event.persisted) {
@@ -1025,6 +1132,7 @@
     });
 
 })();
+<<<<<<< HEAD
 
 // booking page
 
@@ -1112,3 +1220,5 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 
+=======
+>>>>>>> 4328a1ff32848deaf3250284469f68df37c22c4c

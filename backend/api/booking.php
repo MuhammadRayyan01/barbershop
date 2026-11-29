@@ -11,11 +11,7 @@ header('Cache-Control: no-store');
 header('Content-Type: application/json; charset=UTF-8');
 
 
-/*
-|--------------------------------------------------------------------------
-| JSON response helper
-|--------------------------------------------------------------------------
-*/
+// JSON response helper
 
 function bookingApiResponse(int $status, array $payload): never
 {
@@ -25,11 +21,7 @@ function bookingApiResponse(int $status, array $payload): never
 }
 
 
-/*
-|--------------------------------------------------------------------------
-| Request body helper
-|--------------------------------------------------------------------------
-*/
+// Request body helper
 
 function bookingReadJsonBody(): array
 {
@@ -61,11 +53,7 @@ function bookingReadJsonBody(): array
 }
 
 
-/*
-|--------------------------------------------------------------------------
-| Validate date
-|--------------------------------------------------------------------------
-*/
+// Validate date
 
 function bookingValidateDate(string $date): bool
 {
@@ -80,11 +68,7 @@ function bookingValidateDate(string $date): bool
 }
 
 
-/*
-|--------------------------------------------------------------------------
-| Get customer ID
-|--------------------------------------------------------------------------
-*/
+// Get customer ID
 
 $userId = filter_var(
     $_SESSION['user_id'] ?? null,
@@ -99,15 +83,9 @@ if (!$userId || $userId < 1) {
 }
 
 
-/*
-|--------------------------------------------------------------------------
-| GET: Availability
-|--------------------------------------------------------------------------
-|
-| Example:
-| GET /backend/api/booking.php?date=2026-11-14
-|
-*/
+// GET: Availability
+// Example:
+// GET /backend/api/booking.php?date=2026-11-14
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
@@ -155,7 +133,11 @@ if ($method === 'GET') {
              FROM time_slot
              WHERE slot_date = CAST(:slot_date AS date)
                AND EXTRACT(MINUTE FROM start_time) = 0
+<<<<<<< HEAD
                AND end_time = (start_time + INTERVAL '1 hour')::time
+=======
+               AND end_time = start_time + INTERVAL '1 hour'
+>>>>>>> 4328a1ff32848deaf3250284469f68df37c22c4c
              ORDER BY start_time"
         );
 
@@ -231,11 +213,7 @@ if ($method === 'GET') {
 }
 
 
-/*
-|--------------------------------------------------------------------------
-| Only POST is allowed for booking actions
-|--------------------------------------------------------------------------
-*/
+// Only POST is allowed for booking actions
 
 if ($method !== 'POST') {
 
@@ -248,11 +226,7 @@ if ($method !== 'POST') {
 }
 
 
-/*
-|--------------------------------------------------------------------------
-| Read POST body and validate CSRF
-|--------------------------------------------------------------------------
-*/
+// Read POST body and validate CSRF
 
 try {
 
@@ -272,11 +246,7 @@ try {
 $action = trim((string) ($body['action'] ?? ''));
 
 
-/*
-|--------------------------------------------------------------------------
-| POST: Retrieve customer's existing active booking hold
-|--------------------------------------------------------------------------
-*/
+// POST: Retrieve customer's existing active booking hold
 
 if ($action === 'get_active_hold') {
 
@@ -292,6 +262,7 @@ if ($action === 'get_active_hold') {
                 bh.slot_id,
                 bh.service_id,
                 bh.additional_service_id,
+                bh.customer_message,
                 bh.total_amount,
                 bh.expires_at,
 
@@ -348,6 +319,7 @@ if ($action === 'get_active_hold') {
                 'additional_service_id' => $hold['additional_service_id'] !== null
                     ? (int) $hold['additional_service_id']
                     : null,
+                'customer_message' => $hold['customer_message'] ?? '',
                 'total_amount' => (float) $hold['total_amount'],
                 'expires_at' => $hold['expires_at'],
                 'slot_date' => $hold['slot_date'],
@@ -373,21 +345,14 @@ if ($action === 'get_active_hold') {
 
 
 
-/*
-|--------------------------------------------------------------------------
-| POST: Create temporary booking hold
-|--------------------------------------------------------------------------
-|
-| Required JSON:
-|
-| {
-|   "action": "create_hold",
-|   "slot_id": 1,
-|   "service_id": 1,
-|   "additional_service_id": null
-| }
-|
-*/
+// POST: Create temporary booking hold
+// Required JSON:
+// {
+// "action": "create_hold",
+// "slot_id": 1,
+// "service_id": 1,
+// "additional_service_id": null
+// }
 
 if ($action === 'create_hold') {
 
@@ -408,6 +373,24 @@ if ($action === 'create_hold') {
     )
         ? null
         : filter_var($addonRaw, FILTER_VALIDATE_INT);
+
+    $customerMessageRaw = $body['customer_message'] ?? '';
+    if (!is_string($customerMessageRaw)) {
+        bookingApiResponse(422, [
+            'success' => false,
+            'message' => 'Booking message must be plain text.'
+        ]);
+    }
+    $customerMessage = trim($customerMessageRaw);
+    $customerMessageLength = function_exists('mb_strlen')
+        ? mb_strlen($customerMessage, 'UTF-8')
+        : strlen($customerMessage);
+    if ($customerMessageLength > 500) {
+        bookingApiResponse(422, [
+            'success' => false,
+            'message' => 'Booking message cannot exceed 500 characters.'
+        ]);
+    }
 
     if (
         !$slotId || $slotId < 1 ||
@@ -440,6 +423,17 @@ if ($action === 'create_hold') {
             bookingApiResponse(404, [
                 'success' => false,
                 'message' => 'Selected time slot does not exist.'
+            ]);
+        }
+
+        $slotStart = new DateTimeImmutable($slot['slot_date'] . ' ' . $slot['start_time']);
+        $slotEnd = new DateTimeImmutable($slot['slot_date'] . ' ' . $slot['end_time']);
+        if ($slotStart->format('i') !== '00' || $slotEnd->getTimestamp() - $slotStart->getTimestamp() !== 3600) {
+            $pdo->rollBack();
+
+            bookingApiResponse(422, [
+                'success' => false,
+                'message' => 'Please select a one-hour time slot.'
             ]);
         }
 
@@ -644,6 +638,7 @@ if ($action === 'create_hold') {
                 service_price,
                 additional_service_id,
                 additional_service_price,
+                customer_message,
                 total_amount,
                 hold_status,
                 expires_at
@@ -655,6 +650,7 @@ if ($action === 'create_hold') {
                 :service_price,
                 :addon_id,
                 :addon_price,
+                :customer_message,
                 :total_amount,
                 'active',
                 CURRENT_TIMESTAMP + INTERVAL '5 minutes'
@@ -672,6 +668,7 @@ if ($action === 'create_hold') {
             'service_price' => $servicePrice,
             'addon_id' => $addonId,
             'addon_price' => $addonPrice,
+            'customer_message' => $customerMessage === '' ? null : $customerMessage,
             'total_amount' => $totalAmount
         ]);
 
@@ -709,19 +706,12 @@ if ($action === 'create_hold') {
 }
 
 
-/*
-|--------------------------------------------------------------------------
-| POST: Release temporary booking hold
-|--------------------------------------------------------------------------
-|
-| Required JSON:
-|
-| {
-|   "action": "release_hold",
-|   "hold_token": "..."
-| }
-|
-*/
+// POST: Release temporary booking hold
+// Required JSON:
+// {
+// "action": "release_hold",
+// "hold_token": "..."
+// }
 
 if ($action === 'release_hold') {
 
@@ -843,11 +833,7 @@ if ($action === 'release_hold') {
 }
 
 
-/*
-|--------------------------------------------------------------------------
-| Unknown action
-|--------------------------------------------------------------------------
-*/
+// Unknown action
 
 bookingApiResponse(400, [
     'success' => false,
@@ -855,11 +841,7 @@ bookingApiResponse(400, [
 ]);
 
 
-/*
-|--------------------------------------------------------------------------
-| Retrieve and lock a time slot
-|--------------------------------------------------------------------------
-*/
+// Retrieve and lock a time slot
 
 function getBookingSlotForUpdate(PDO $pdo, int $slotId): ?array
 {

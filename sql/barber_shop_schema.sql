@@ -42,7 +42,8 @@ CREATE TYPE public.pay_status AS ENUM (
     'paid',
     'verification pending',
     'failed',
-    'refunded'
+    'refunded',
+    'cancelled'
 );
 
 
@@ -221,6 +222,7 @@ CREATE TABLE public.booking_hold (
     service_price numeric(10,2) NOT NULL,
     additional_service_id integer,
     additional_service_price numeric(10,2),
+    customer_message character varying(500),
     total_amount numeric(10,2) NOT NULL,
     hold_status character varying(20) DEFAULT 'active'::character varying NOT NULL,
     expires_at timestamp with time zone NOT NULL,
@@ -298,10 +300,29 @@ CREATE TABLE public.payment (
     payment_status public.pay_status DEFAULT 'pending'::public.pay_status NOT NULL,
     amount numeric(10,2) NOT NULL,
     transaction_reference character varying(255),
+    refund_method character varying(20) DEFAULT 'gateway'::character varying NOT NULL,
+    refund_status character varying(20) DEFAULT 'not_requested'::character varying NOT NULL,
+    refund_key character varying(255),
+    refund_reason text,
+    refund_requested_at timestamp without time zone,
+    refunded_at timestamp without time zone,
+    admin_cancel_outcome character varying(32),
     created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     snap_token text
 );
+
+ALTER TABLE ONLY public.payment
+    ADD CONSTRAINT payment_refund_method_check
+    CHECK (((refund_method)::text = ANY ((ARRAY['gateway'::character varying, 'manual'::character varying])::text[])));
+
+ALTER TABLE ONLY public.payment
+    ADD CONSTRAINT payment_refund_status_check
+    CHECK (((refund_status)::text = ANY ((ARRAY['not_requested'::character varying, 'pending'::character varying, 'completed'::character varying, 'failed'::character varying])::text[])));
+
+ALTER TABLE ONLY public.payment
+    ADD CONSTRAINT payment_admin_cancel_outcome_check
+    CHECK ((admin_cancel_outcome IS NULL OR (admin_cancel_outcome)::text = ANY ((ARRAY['no_payment'::character varying, 'pending_cancelled'::character varying, 'authorization_voided'::character varying, 'capture_voided'::character varying])::text[])));
 
 
 --
@@ -336,7 +357,9 @@ CREATE TABLE public.reservation (
     service_price numeric(10,2),
     additional_service_id integer,
     additional_service_price numeric(10,2),
+    customer_message character varying(500),
     reservation_status public.res_status DEFAULT 'active'::public.res_status NOT NULL,
+    admin_cancelled_at timestamp without time zone,
     created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     CONSTRAINT check_reservation_service_additional_price CHECK ((additional_service_price >= (0)::numeric)),
@@ -385,10 +408,12 @@ CREATE TABLE public.service (
     service_name character varying(255) NOT NULL,
     description text,
     price numeric(10,2) NOT NULL,
+    duration_minutes integer DEFAULT 30 NOT NULL,
     status public.service_status DEFAULT 'active'::public.service_status NOT NULL,
     created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     category character varying(20) DEFAULT 'regular'::character varying NOT NULL,
+    CONSTRAINT check_service_duration_minutes CHECK (((duration_minutes >= 15) AND (duration_minutes <= 240))),
     CONSTRAINT service_category_check CHECK (((category)::text = ANY (ARRAY[('premium'::character varying)::text, ('regular'::character varying)::text])))
 );
 
@@ -459,6 +484,8 @@ CREATE TABLE public.time_slot (
     start_time time without time zone NOT NULL,
     end_time time without time zone NOT NULL,
     is_available public.slot_status DEFAULT 'available'::public.slot_status NOT NULL,
+    booking_capacity smallint DEFAULT 3 NOT NULL,
+    CONSTRAINT time_slot_booking_capacity_range CHECK ((booking_capacity >= 0) AND (booking_capacity <= 3)),
     CONSTRAINT check_slot_time CHECK ((end_time > start_time))
 );
 
