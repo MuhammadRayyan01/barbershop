@@ -23,14 +23,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $username = trim((string) ($_POST['username'] ?? ''));
     $password = $_POST['password'] ?? '';
     if ($username === '' || !is_string($password) || $password === '') {
-        $loginError = 'Username dan password wajib diisi.';
+        $loginError = 'Username and password are required.';
     } else {
         try {
             $stmt = $pdo->prepare('SELECT admin_id, username, email, full_name, password_hash FROM admin WHERE username = :username OR email = :email LIMIT 1');
             $stmt->execute(['username' => $username, 'email' => $username]);
             $admin = $stmt->fetch(PDO::FETCH_ASSOC);
             if (!$admin || !password_verify($password, $admin['password_hash'])) {
-                $loginError = 'Username atau password salah.';
+                $loginError = 'Invalid username or password.';
             } else {
                 session_regenerate_id(true);
                 $_SESSION['admin_id'] = (int) $admin['admin_id'];
@@ -41,7 +41,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             }
         } catch (PDOException $e) {
             error_log('Admin login error: ' . $e->getMessage());
-            $loginError = 'Login gagal diproses. Coba lagi.';
+            $loginError = 'Unable to process sign in. Please try again.';
         }
     }
 }
@@ -49,7 +49,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 $escape = static fn($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 ?>
 <!DOCTYPE html>
-<html lang="id">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -69,19 +69,19 @@ $escape = static fn($value): string => htmlspecialchars((string) $value, ENT_QUO
   </div>
 
   <main class="w-full max-w-md bg-white rounded-2xl shadow-lg shadow-slate-200/70 p-8">
-    <h1 class="text-2xl font-extrabold text-center">Admin Log</h1>
-    <p class="text-sm text-slate-500 text-center mt-1">Masuk ke portal manajemen kasir &amp; reservasi</p>
+    <h1 class="text-2xl font-extrabold text-center">Admin Login</h1>
+    <p class="text-sm text-slate-500 text-center mt-1">Sign in to the cashier &amp; reservation management portal</p>
 
     <form id="login-form" method="post" action="login.php" class="mt-8 space-y-5" novalidate>
       <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
       <div>
         <div class="flex justify-between items-center mb-2">
           <label for="username" class="text-sm font-semibold">Username</label>
-          <span class="text-[11px] text-slate-500">ID Kasir / Staf</span>
+          <span class="text-[11px] text-slate-500">Staff / Admin ID</span>
         </div>
         <div class="flex items-center gap-3 bg-[#f8f8fd] rounded-xl px-4 py-3 focus-within:ring-2 focus-within:ring-[#0d3b36]/40">
           <span class="material-symbols-outlined text-[20px] text-slate-500">person</span>
-          <input id="username" name="username" type="text" value="<?= $escape($username) ?>" autocomplete="username" placeholder="Masukkan username admin"
+          <input id="username" name="username" type="text" value="<?= $escape($username) ?>" autocomplete="username" placeholder="Enter admin username"
                  class="w-full bg-transparent outline-none text-sm">
         </div>
       </div>
@@ -90,9 +90,9 @@ $escape = static fn($value): string => htmlspecialchars((string) $value, ENT_QUO
         <label for="password" class="text-sm font-semibold block mb-2">Password</label>
         <div class="flex items-center gap-3 bg-[#f8f8fd] rounded-xl px-4 py-3 focus-within:ring-2 focus-within:ring-[#0d3b36]/40">
           <span class="material-symbols-outlined text-[20px] text-slate-500">lock</span>
-          <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Masukkan password"
+          <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter password"
                  class="w-full bg-transparent outline-none text-sm">
-          <button type="button" id="toggle-pass" class="text-slate-500 hover:text-slate-800" aria-label="Tampilkan password">
+          <button type="button" id="toggle-pass" class="text-slate-500 hover:text-slate-800" aria-label="Show password">
             <span class="material-symbols-outlined text-[20px]">visibility</span>
           </button>
         </div>
@@ -101,7 +101,7 @@ $escape = static fn($value): string => htmlspecialchars((string) $value, ENT_QUO
       <?php if ($loginError !== ''): ?><p class="text-sm text-red-600 bg-red-50 rounded-lg px-4 py-2"><?= $escape($loginError) ?></p><?php endif; ?>
 
       <button type="submit" class="w-full py-3 rounded-xl bg-[#0d3b36] hover:bg-[#082724] text-white text-sm font-bold transition">
-        Masuk
+        Sign In
       </button>
     </form>
   </main>

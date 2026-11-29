@@ -17,6 +17,6 @@ try {
     error_log('Booking service list error: ' . $e->getMessage());
     echo json_encode([
         'status' => 'error', 
-        'message' => 'Daftar layanan gagal dimuat.'
+        'message' => 'Failed to load service list.'
     ]);
 }

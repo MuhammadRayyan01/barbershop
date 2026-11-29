@@ -15,6 +15,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const elements = {
         code: document.getElementById('booking-code'),
         service: document.getElementById('booking-service'),
+        additionalServiceRow: document.getElementById('booking-additional-service-row'),
+        additionalService: document.getElementById('booking-additional-service'),
         name: document.getElementById('booking-name'),
         date: document.getElementById('booking-date'),
         time: document.getElementById('booking-time'),
@@ -48,7 +50,7 @@ document.addEventListener('DOMContentLoaded', () => {
             Number(parts[2])
         );
 
-        return new Intl.DateTimeFormat('id-ID', {
+        return new Intl.DateTimeFormat('en-GB', {
             day: 'numeric',
             month: 'long',
             year: 'numeric'
@@ -91,6 +93,13 @@ document.addEventListener('DOMContentLoaded', () => {
         elements.service.textContent =
             escapeText(reservation.service_name);
 
+        if (reservation.additional_service_name) {
+            elements.additionalService.textContent = reservation.additional_service_name;
+            elements.additionalServiceRow.classList.remove('hidden');
+        } else {
+            elements.additionalServiceRow.classList.add('hidden');
+        }
+
         elements.name.textContent =
             escapeText(reservation.full_name);
 
@@ -109,16 +118,16 @@ document.addEventListener('DOMContentLoaded', () => {
         const status = reservation.payment_status || 'pending';
 
         const paymentLabels = {
-            paid: 'Lunas',
-            pending: 'Menunggu pembayaran',
-            'verification pending': 'Menunggu verifikasi',
-            failed: 'Gagal',
-            refunded: 'Dikembalikan',
-            cancelled: 'Dibatalkan'
+            paid: 'Paid',
+            pending: 'Awaiting payment',
+            'verification pending': 'Pending verification',
+            failed: 'Failed',
+            refunded: 'Refunded',
+            cancelled: 'Cancelled'
         };
 
         elements.paymentStatus.textContent =
-            paymentLabels[status] || 'Belum ada pembayaran';
+            paymentLabels[status] || 'No payment yet';
 
         elements.paymentStatus.className =
             'mt-2 inline-flex rounded-full px-3 py-1 text-xs font-semibold';
@@ -171,7 +180,7 @@ document.addEventListener('DOMContentLoaded', () => {
             } else if (orderId) {
                 params.set('order_id', orderId);
             } else {
-                showError('ID reservasi tidak ditemukan.');
+                showError('Reservation ID not found.');
                 return;
             }
 
@@ -190,7 +199,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (!response.ok || !result.success || !result.data) {
                 throw new Error(
-                    result.message || 'Gagal memuat informasi reservasi.'
+                    result.message || 'Failed to load reservation information.'
                 );
             }
 
@@ -200,7 +209,7 @@ document.addEventListener('DOMContentLoaded', () => {
             console.error('Booking success error:', error);
 
             showError(
-                error.message || 'Terjadi kesalahan saat memuat reservasi.'
+                error.message || 'An error occurred while loading the reservation.'
             );
         }
     };

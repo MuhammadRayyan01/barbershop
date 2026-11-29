@@ -27,7 +27,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const loadSlots = async () => {
     slotSelect.disabled = true;
     submitButton.disabled = true;
-    slotSelect.replaceChildren(new Option('Memuat slot…', ''));
+    slotSelect.replaceChildren(new Option('Loading slots…', ''));
     message.classList.add('hidden');
     if (!dateInput.value) return;
 
@@ -37,38 +37,38 @@ document.addEventListener('DOMContentLoaded', () => {
         credentials: 'same-origin',
       });
       const result = await response.json();
-      if (!response.ok || !result.success) throw new Error(result.message || 'Slot gagal dimuat.');
+      if (!response.ok || !result.success) throw new Error(result.message || 'Failed to load slots.');
 
       const availableSlots = (Array.isArray(result.data) ? result.data : [])
         .filter(slot => slot.is_available === 'available' && !slot.is_full && Number(slot.remaining_capacity) > 0);
       slotSelect.replaceChildren(new Option(
-        availableSlots.length ? 'Pilih slot tujuan' : 'Tidak ada slot yang tersedia',
+        availableSlots.length ? 'Choose a new time slot' : 'No available slots',
         '',
       ));
       for (const slot of availableSlots) {
         slotSelect.add(new Option(
-          `${slot.start_time}–${slot.end_time} · ${slot.remaining_capacity} kapasitas tersisa`,
+          `${slot.start_time}–${slot.end_time} · ${slot.remaining_capacity} capacity left`,
           String(slot.slot_id),
         ));
       }
       slotSelect.disabled = availableSlots.length === 0;
       showMessage(availableSlots.length
-        ? 'Pembayaran dan layanan tetap mengikuti reservasi ini.'
-        : 'Tanggal ini tidak memiliki slot terbuka. Pilih tanggal lain.', availableSlots.length === 0);
+        ? 'Payment and service will stay linked to this reservation.'
+        : 'This date has no open slots. Please choose another date.', availableSlots.length === 0);
     } catch (error) {
-      slotSelect.replaceChildren(new Option('Gagal memuat slot', ''));
-      showMessage(error.message || 'Slot gagal dimuat.', true);
+      slotSelect.replaceChildren(new Option('Failed to load slots', ''));
+      showMessage(error.message || 'Failed to load slots.', true);
     }
   };
 
   document.querySelectorAll('.open-reschedule').forEach(button => {
     button.addEventListener('click', () => {
       reservationInput.value = button.dataset.reservationId || '';
-      customerLabel.textContent = `Pelanggan: ${button.dataset.customer || ''}`;
-      currentLabel.textContent = `Jadwal saat ini: ${button.dataset.current || ''}`;
+      customerLabel.textContent = `Customer: ${button.dataset.customer || ''}`;
+      currentLabel.textContent = `Current schedule: ${button.dataset.current || ''}`;
       dateInput.value = '';
       consent.checked = false;
-      slotSelect.replaceChildren(new Option('Pilih tanggal terlebih dahulu', ''));
+      slotSelect.replaceChildren(new Option('Select a date first', ''));
       slotSelect.disabled = true;
       submitButton.disabled = true;
       message.className = 'hidden rounded-xl px-4 py-3 text-sm';
@@ -85,7 +85,7 @@ document.addEventListener('DOMContentLoaded', () => {
     event.preventDefault();
     if (!reservationInput.value || !slotSelect.value || !consent.checked) return;
     submitButton.disabled = true;
-    submitButton.textContent = 'Menyimpan…';
+    submitButton.textContent = 'Saving…';
     try {
       const response = await fetch('../backend/api/admin_reschedule_reservation.php', {
         method: 'POST',
@@ -103,14 +103,14 @@ document.addEventListener('DOMContentLoaded', () => {
         }),
       });
       const result = await response.json();
-      if (!response.ok || !result.success) throw new Error(result.message || 'Jadwal gagal dipindahkan.');
-      showMessage(result.message || 'Jadwal reservasi berhasil dipindahkan.');
+      if (!response.ok || !result.success) throw new Error(result.message || 'Failed to reschedule reservation.');
+      showMessage(result.message || 'Reservation rescheduled successfully.');
       window.setTimeout(() => window.location.reload(), 700);
     } catch (error) {
-      showMessage(error.message || 'Jadwal gagal dipindahkan.', true);
+      showMessage(error.message || 'Failed to reschedule reservation.', true);
       updateSubmitState();
     } finally {
-      submitButton.textContent = 'Pindahkan reservasi';
+      submitButton.textContent = 'Move Reservation';
     }
   });
 });

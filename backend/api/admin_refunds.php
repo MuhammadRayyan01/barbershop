@@ -14,10 +14,10 @@ if (!in_array($method, ['GET', 'POST'], true)) {
 if ($method === 'GET') {
     $status = $_GET['status'] ?? 'all';
     $query = trim((string) ($_GET['q'] ?? ''));
-    if (!in_array($status, ['all', 'waiting', 'manual', 'refunded', 'void'], true)) {
+    if (!in_array($status, ['all', 'waiting', 'manual', 'refunded'], true)) {
         jsonResponse(422, ['success' => false, 'message' => 'Unsupported refund status.']);
     }
-    $where = ["r.reservation_status = 'inactive'"];
+    $where = ["r.reservation_status = 'inactive'", "p.payment_status IN ('paid', 'refunded')"];
     $params = [];
     if ($query !== '') {
         $where[] = '(i.customer_name ILIKE :name_query OR i.phone_number ILIKE :phone_query OR s.service_name ILIKE :service_query OR CAST(i.invoice_id AS text) = :invoice_id OR CAST(r.reservation_id AS text) = :reservation_id)';
@@ -27,7 +27,7 @@ if ($method === 'GET') {
         $params['invoice_id'] = $query;
         $params['reservation_id'] = $query;
     }
-    $stateSql = "CASE WHEN p.payment_status = 'refunded' THEN 'refunded' WHEN p.payment_status = 'paid' AND p.refund_method = 'manual' AND p.refund_status = 'pending' THEN 'manual' WHEN p.payment_status = 'paid' THEN 'waiting' ELSE 'void' END";
+    $stateSql = "CASE WHEN p.payment_status = 'refunded' THEN 'refunded' WHEN p.payment_status = 'paid' AND p.refund_method = 'manual' AND p.refund_status = 'pending' THEN 'manual' ELSE 'waiting' END";
     if ($status !== 'all') {
         $where[] = "$stateSql = :state";
         $params['state'] = $status;
@@ -39,7 +39,7 @@ if ($method === 'GET') {
             FROM reservation r
             JOIN invoice i ON i.reservation_id = r.reservation_id
             JOIN service s ON s.service_id = r.service_id
-            LEFT JOIN payment p ON p.reservation_id = r.reservation_id
+            JOIN payment p ON p.reservation_id = r.reservation_id
             WHERE " . implode(' AND ', $where) . ' ORDER BY i.created_at DESC');
         $stmt->execute($params);
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
