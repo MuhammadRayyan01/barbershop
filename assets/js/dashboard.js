@@ -25,14 +25,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (dashboardName) {
                 dashboardName.textContent =
-                    profile.full_name || profile.username || 'Customer';
+                    profile.full_name || profile.username || 'Pelanggan';
             }
         });
 
         window.PemonAccount.onError(() => {
 
             if (dashboardName) {
-                dashboardName.textContent = 'Customer';
+                dashboardName.textContent = 'Pelanggan';
             }
         });
     }
@@ -54,14 +54,14 @@ document.addEventListener('DOMContentLoaded', () => {
             return `${date} ${time}`;
         }
 
-        return new Intl.DateTimeFormat('en-GB', {
+        return new Intl.DateTimeFormat('id-ID', {
             dateStyle: 'long',
 
             timeStyle: 'short',
 
             timeZone: 'Asia/Jakarta'
 
-        }).format(dateObject) + ' WIB';
+        }).format(dateObject);
     }
 
     // Parse PostgreSQL timestamps without timezone as Jakarta time.
@@ -96,15 +96,15 @@ document.addEventListener('DOMContentLoaded', () => {
     function getRefundStatusText(status) {
 
         const refundStatuses = {
-            not_requested: 'No refund requested yet',
-            pending: 'Refund is being processed',
-            completed: 'Refund completed successfully',
-            failed: 'Refund failed, please contact the barbershop'
+            not_requested: 'Belum ada permintaan pengembalian dana',
+            pending: 'Pengembalian dana sedang diproses',
+            completed: 'Dana berhasil dikembalikan',
+            failed: 'Pengembalian dana gagal, silakan hubungi barbershop'
         };
 
 
         return refundStatuses[status] ||
-            'Refund status unavailable';
+            'Status refund belum tersedia';
     }
 
     // Clear countdown timers before rebuilding reservation cards.
@@ -124,7 +124,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (!deadlineDate) {
             timerElement.textContent = '--:--';
-            labelElement.textContent = 'Deadline unavailable';
+            labelElement.textContent = 'Deadline tidak tersedia';
             return;
         }
 
@@ -147,7 +147,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (remainingSeconds <= 0) {
 
-                labelElement.textContent = 'Cancellation window ended';
+                labelElement.textContent = 'Waktu pembatalan habis';
 
                 timerElement.classList.remove('text-green-700');
 
@@ -156,7 +156,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 return false;
             }
 
-            labelElement.textContent = 'Time remaining';
+            labelElement.textContent = 'Waktu tersisa';
 
             return true;
         }
@@ -201,7 +201,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             title.id = 'cancel-modal-title';
             title.className = 'text-lg font-bold text-[#123f3a]';
-            title.textContent = 'Cancel Reservation?';
+            title.textContent = 'Batalkan Reservasi?';
 
             const description = document.createElement('p');
 
@@ -209,7 +209,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 'mt-4 text-sm leading-relaxed text-gray-600';
 
             description.textContent =
-                'Are you sure you want to cancel this reservation and request a refund?';
+                'Apakah Anda yakin ingin membatalkan reservasi ini dan mengajukan refund?';
 
             const actions = document.createElement('div');
 
@@ -223,7 +223,7 @@ document.addEventListener('DOMContentLoaded', () => {
             cancelButton.className =
                 'rounded-lg px-4 py-2 text-sm font-semibold text-[#123f3a] hover:bg-gray-100 transition';
 
-            cancelButton.textContent = 'Keep Booking';
+            cancelButton.textContent = 'Batal';
 
             const confirmButton = document.createElement('button');
 
@@ -232,7 +232,7 @@ document.addEventListener('DOMContentLoaded', () => {
             confirmButton.className =
                 'rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 transition';
 
-            confirmButton.textContent = 'Yes, Cancel';
+            confirmButton.textContent = 'Ya, Batalkan';
 
             actions.append(cancelButton, confirmButton);
 
@@ -282,7 +282,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Show a custom success or error notification modal.
     function showCancellationMessage(
         message,
-        titleText = 'Notice'
+        titleText = 'Pemberitahuan'
     ) {
 
         return new Promise((resolve) => {
@@ -375,36 +375,36 @@ document.addEventListener('DOMContentLoaded', () => {
             result.refund_status === 'completed'
         ) {
             return {
-                title: 'Cancellation Successful',
-                message: 'Your refund has been completed.'
+                title: 'Pembatalan Berhasil',
+                message: 'Dana berhasil dikembalikan.'
             };
         }
 
         if (result.refund_method === 'manual') {
             return {
-                title: 'Cancellation Successful',
-                message: 'Reservation cancelled. Your refund will be processed manually by the barbershop.'
+                title: 'Pembatalan Berhasil',
+                message: 'Reservasi dibatalkan. Pengembalian dana akan dikirim manual oleh barbershop.'
             };
         }
 
         if (result.refund_status === 'pending') {
             return {
-                title: 'Request Processing',
-                message: 'Cancellation processed. Your refund is currently being processed.'
+                title: 'Permintaan Diproses',
+                message: 'Permintaan pembatalan diproses. Pengembalian dana sedang diproses.'
             };
         }
 
         if (result.payment_status === 'cancelled') {
             return {
-                title: 'Cancellation Successful',
-                message: 'Payment cancelled. Your bank may take up to one business day to restore your card limit.'
+                title: 'Pembatalan Berhasil',
+                message: 'Pembayaran dibatalkan. Bank Anda mungkin memerlukan hingga satu hari kerja untuk mengembalikan limit kartu.'
             };
         }
 
         return {
-            title: 'Cancellation Successful',
+            title: 'Pembatalan Berhasil',
             message: result.message ||
-                'Cancellation request submitted successfully.'
+                'Permintaan pembatalan berhasil dikirim.'
         };
     }
 
@@ -414,7 +414,7 @@ document.addEventListener('DOMContentLoaded', () => {
     async function cancelReservation(reservationId, button, isRetry = false) {
 
         if (!csrfToken) {
-            alert('Security token not found. Please reload the page.');
+            alert('Token keamanan tidak ditemukan. Silakan muat ulang halaman.');
             return;
         }
 
@@ -431,7 +431,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         button.disabled = true;
 
-        button.textContent = 'Processing...';
+        button.textContent = 'Memproses...';
 
         try {
 
@@ -461,7 +461,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!response.ok || !result.success) {
                 throw new Error(
                     result.message ||
-                    'Failed to process reservation cancellation.'
+                    'Gagal memproses pembatalan reservasi.'
                 );
             }
 
@@ -480,8 +480,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
             await showCancellationMessage(
                 error.message ||
-                'An error occurred while cancelling the reservation.',
-                'Cancellation Failed'
+                'Terjadi kesalahan saat membatalkan reservasi.',
+                'Pembatalan Gagal'
             );
 
             button.disabled = false;
@@ -587,7 +587,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 const emptyMessage = document.createElement('p');
                 emptyMessage.className = 'text-sm text-gray-600';
-                emptyMessage.textContent = 'No upcoming reservations yet. When you are ready, pick a service and time that fits your schedule.';
+                emptyMessage.textContent = 'Belum ada jadwal mendatang. Saat siap, pilih layanan dan waktu yang cocok untukmu.';
 
                 emptyState.appendChild(emptyMessage);
                 reservationContainer.appendChild(emptyState);
@@ -609,11 +609,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
                     const reminderTitle = document.createElement('p');
                     reminderTitle.className = 'font-bold';
-                    reminderTitle.textContent = 'Reservation reminder';
+                    reminderTitle.textContent = 'Pengingat reservasi';
 
                     const reminderText = document.createElement('p');
                     reminderText.className = 'mt-1';
-                    reminderText.textContent = `${nextReservation.service_name || 'Your reservation'} is scheduled for ${formatReservationDate(nextReservation.slot_date, nextReservation.start_time)}. Please arrive 10 minutes early.`;
+                    reminderText.textContent = `${nextReservation.service_name || 'Reservasi Anda'} dijadwalkan ${formatReservationDate(nextReservation.slot_date, nextReservation.start_time)}. Silakan datang 10 menit lebih awal.`;
 
                     reminder.append(reminderTitle, reminderText);
                     reservationContainer.appendChild(reminder);
@@ -643,7 +643,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 service.className = 'font-bold text-[#0d3b36]';
 
                 service.textContent =
-                    reservation.service_name || 'Service';
+                    reservation.service_name || 'Layanan';
 
                 const date = document.createElement('p');
 
@@ -660,8 +660,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 additional.textContent =
                     reservation.additional_service_name
-                        ? `Additional service: ${reservation.additional_service_name}`
-                        : 'No additional service';
+                        ? `Layanan tambahan: ${reservation.additional_service_name}`
+                        : 'Tanpa layanan tambahan';
 
                 const total = Number(reservation.total_payment) ||
                     (
@@ -678,12 +678,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 amount.textContent = formatRupiah(total);
 
                     const paymentStatuses = {
-                    pending: 'Awaiting payment',
-                    paid: 'Payment successful',
-                    cancelled: 'Payment cancelled',
-                    refunded: 'Payment refunded',
-                    failed: 'Payment failed',
-                    'verification pending': 'Payment under verification'
+                    pending: 'Menunggu pembayaran',
+                    paid: 'Pembayaran berhasil',
+                    cancelled: 'Pembayaran dibatalkan',
+                    refunded: 'Pembayaran telah dikembalikan',
+                    failed: 'Pembayaran gagal',
+                    'verification pending': 'Pembayaran sedang diverifikasi'
                 };
 
                 const status = document.createElement('p');
@@ -691,9 +691,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 status.className = 'text-xs text-gray-500';
 
                 status.textContent =
-                    `Payment status: ${
+                    `Status pembayaran: ${
                         paymentStatuses[reservation.payment_status] ||
-                        'Payment status unavailable'
+                        'Status pembayaran belum tersedia'
                     }`;
 
                 details.append(
@@ -706,34 +706,27 @@ document.addEventListener('DOMContentLoaded', () => {
                 const refundComplete = reservation.refund_status === 'completed' ||
                     reservation.payment_status === 'refunded';
 
-                if (reservation.customer_message) {
-                    const customerMessage = document.createElement('p');
-                    customerMessage.className = 'mt-3 rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600 whitespace-pre-wrap';
-                    customerMessage.textContent = 'Your note: ' + reservation.customer_message;
-                    details.appendChild(customerMessage);
-                }
-
                 if (adminCancelled && !refundComplete) {
                     const notice = document.createElement('p');
                     notice.className = 'mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900';
                     if (reservation.refund_status === 'pending' && reservation.refund_method === 'manual') {
-                        notice.textContent = 'Your reservation was cancelled by the admin. The barbershop is processing your refund.';
+                        notice.textContent = 'Reservasi Anda dibatalkan oleh admin. Pengembalian dana sedang diproses oleh barbershop.';
                     } else if (reservation.refund_status === 'pending') {
-                        notice.textContent = 'Your reservation was cancelled by the admin. Your payment will be refunded to your original bank or e-wallet.';
+                        notice.textContent = 'Reservasi Anda dibatalkan oleh admin. Pembayaran akan dikembalikan ke bank atau e-wallet yang Anda gunakan.';
                     } else if (reservation.admin_cancel_outcome === 'capture_voided') {
-                        notice.textContent = 'Your reservation was cancelled by the admin. Your payment will be refunded to your original bank or e-wallet.';
+                        notice.textContent = 'Reservasi Anda dibatalkan oleh admin. Pembayaran akan dikembalikan ke bank atau e-wallet yang Anda gunakan.';
                     } else if (reservation.admin_cancel_outcome === 'authorization_voided') {
-                        notice.textContent = 'Your reservation was cancelled by the admin. Your payment will be refunded to your original bank or e-wallet.';
+                        notice.textContent = 'Reservasi Anda dibatalkan oleh admin. Pembayaran akan dikembalikan ke bank atau e-wallet yang Anda gunakan.';
                     } else if (reservation.admin_cancel_outcome === 'pending_cancelled') {
-                        notice.textContent = 'Your reservation was cancelled by the admin. If you have already paid, your funds will be refunded to your original bank or e-wallet.';
+                        notice.textContent = 'Reservasi Anda dibatalkan oleh admin. Jika Anda sudah membayar, dana akan dikembalikan ke bank atau e-wallet yang Anda gunakan.';
                     } else if (reservation.admin_cancel_outcome === 'no_payment') {
-                        notice.textContent = 'Your reservation was cancelled by the admin. No payment needs to be refunded.';
+                        notice.textContent = 'Reservasi Anda dibatalkan oleh admin. Tidak ada pembayaran yang perlu dikembalikan.';
                     } else if (reservation.payment_status === 'cancelled' && reservation.transaction_reference) {
-                        notice.textContent = 'Your reservation was cancelled by the admin. Your payment will be refunded to your original bank or e-wallet.';
+                        notice.textContent = 'Reservasi Anda dibatalkan oleh admin. Pembayaran akan dikembalikan ke bank atau e-wallet yang Anda gunakan.';
                     } else if (reservation.payment_status === 'cancelled' || reservation.payment_status === 'failed' || reservation.payment_status === 'pending') {
-                        notice.textContent = 'Your reservation was cancelled by the admin. No payment needs to be refunded.';
+                        notice.textContent = 'Reservasi Anda dibatalkan oleh admin. Tidak ada pembayaran yang perlu dikembalikan.';
                     } else {
-                        notice.textContent = 'Your reservation was cancelled by the admin. A refund will be processed.';
+                        notice.textContent = 'Reservasi Anda dibatalkan oleh admin. Pengembalian dana akan diproses.';
                     }
                     details.appendChild(notice);
                 }
@@ -742,12 +735,12 @@ document.addEventListener('DOMContentLoaded', () => {
                     const scheduleNotice = document.createElement('p');
                     scheduleNotice.className = 'mt-3 rounded-lg border border-amber-100 bg-amber-50 px-3 py-2 text-sm text-amber-900';
                     const oldDate = reservation.old_slot_date && reservation.old_start_time
-                        ? ` from ${formatReservationDate(reservation.old_slot_date, reservation.old_start_time)}`
+                        ? ` dari ${formatReservationDate(reservation.old_slot_date, reservation.old_start_time)}`
                         : '';
                     const reason = reservation.schedule_change_reason
-                        ? ` Reason: ${reservation.schedule_change_reason}.`
+                        ? ` Alasan: ${reservation.schedule_change_reason}.`
                         : '';
-                    scheduleNotice.textContent = `This reservation schedule was changed by the barbershop${oldDate}. Please use the updated schedule above.${reason}`;
+                    scheduleNotice.textContent = `Jadwal reservasi ini diubah oleh barbershop${oldDate}. Gunakan jadwal terbaru di atas.${reason}`;
                     details.appendChild(scheduleNotice);
                 }
 
@@ -795,7 +788,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                     timer.textContent = '--:--';
 
-                    timerLabel.textContent = 'Unavailable';
+                    timerLabel.textContent = 'Tidak tersedia';
                 }
 
                 if (adminCancelled) {
@@ -809,7 +802,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const detailLink = document.createElement('a');
                 detailLink.href = `../booking/success.php?reservation_id=${encodeURIComponent(reservation.reservation_id)}`;
                 detailLink.className = 'rounded-lg border border-gray-200 px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50';
-                detailLink.textContent = 'Details';
+                detailLink.textContent = 'Detail';
                 actions.append(amount, detailLink);
                 card.appendChild(actions);
 
@@ -833,7 +826,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                     refundStatus.textContent =
                         reservation.refund_method === 'manual'
-                            ? 'Manual refund awaiting transfer from the barbershop'
+                            ? 'Refund manual menunggu pengiriman oleh barbershop'
                             : getRefundStatusText(reservation.refund_status);
 
                     card.appendChild(refundStatus);
@@ -848,7 +841,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     cancelButton.className =
                         'mt-4 rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white text-sm font-semibold px-4 py-2 transition';
 
-                    cancelButton.textContent = 'Cancel Reservation';
+                    cancelButton.textContent = 'Batalkan Reservasi';
 
                     cancelButton.addEventListener('click', () => {
 
@@ -871,7 +864,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     retryButton.className =
                         'mt-3 rounded-lg border border-amber-200 bg-amber-50 text-amber-800 disabled:opacity-50 text-sm font-semibold px-4 py-2 transition';
 
-                    retryButton.textContent = 'Check Refund Status';
+                    retryButton.textContent = 'Periksa Status Pengembalian Dana';
 
                     retryButton.addEventListener('click', () => {
 
@@ -895,7 +888,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         'mt-3 text-xs text-red-600 font-medium';
 
                     expiredMessage.textContent =
-                        'The cancellation period has ended.';
+                        'Periode pembatalan telah berakhir.';
 
                     card.appendChild(expiredMessage);
                 }
@@ -907,7 +900,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const allLink = document.createElement('a');
                 allLink.href = 'reservations.php';
                 allLink.className = 'inline-flex pt-1 text-sm font-semibold text-[#0d3b36] hover:underline';
-                allLink.textContent = 'View all reservations';
+                allLink.textContent = 'Lihat semua reservasi';
                 reservationContainer.appendChild(allLink);
             }
 
@@ -921,7 +914,7 @@ document.addEventListener('DOMContentLoaded', () => {
             reservationContainer.replaceChildren();
             const errorMessage = document.createElement('p');
             errorMessage.className = 'rounded-xl bg-red-50 p-4 text-sm text-red-700';
-            errorMessage.textContent = 'Failed to load reservation schedule. Try reloading the page.';
+            errorMessage.textContent = 'Jadwal reservasi gagal dimuat. Coba muat ulang halaman.';
             reservationContainer.appendChild(errorMessage);
         }
     }

@@ -51,10 +51,7 @@ $description = trim((string) ($data['description'] ?? ''));
 $priceInput = $data['price'] ?? null;
 $durationMinutes = filter_var($data['duration_minutes'] ?? null, FILTER_VALIDATE_INT);
 $newStatus = $data['status'] ?? 'active';
-if ($name === '' || strlen($name) > 255 || preg_match('/^[\p{L}]+(?:\s+[\p{L}]+)*$/u', $name) !== 1) {
-    jsonResponse(422, ['success' => false, 'message' => 'Service name may only contain letters and spaces (no numbers or symbols).']);
-}
-if (!is_numeric($priceInput) || (float) $priceInput < 0 || (float) $priceInput > 99999999.99 || strlen($description) > 10000 || $durationMinutes === false || $durationMinutes < 15 || $durationMinutes > 240) {
+if ($name === '' || strlen($name) > 255 || !is_numeric($priceInput) || (float) $priceInput < 0 || (float) $priceInput > 99999999.99 || strlen($description) > 10000 || $durationMinutes === false || $durationMinutes < 15 || $durationMinutes > 240) {
     jsonResponse(422, ['success' => false, 'message' => 'Provide a valid name, description, price, and duration between 15 and 240 minutes.']);
 }
 if ($method === 'POST' && !in_array($newStatus, ['active', 'inactive'], true)) {

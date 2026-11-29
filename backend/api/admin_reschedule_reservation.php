@@ -17,7 +17,7 @@ $reservationId = filter_var($data['reservation_id'] ?? null, FILTER_VALIDATE_INT
 $targetSlotId = filter_var($data['slot_id'] ?? null, FILTER_VALIDATE_INT);
 $adminId = (int) $_SESSION['admin_id'];
 $customerAgreed = ($data['customer_agreed'] ?? false) === true;
-$reason = $data['reason'] ?? 'Operational issue';
+$reason = $data['reason'] ?? 'Kendala operasional';
 
 if (
     !$reservationId || $reservationId < 1 ||
@@ -25,13 +25,13 @@ if (
     !$customerAgreed ||
     !is_string($reason)
 ) {
-    jsonResponse(422, ['success' => false, 'message' => 'Reservation, target slot, and customer consent are required.']);
+    jsonResponse(422, ['success' => false, 'message' => 'Reservasi, slot tujuan, dan persetujuan pelanggan harus tersedia.']);
 }
 
 $reason = trim($reason);
-if ($reason === '') $reason = 'Operational issue';
+if ($reason === '') $reason = 'Kendala operasional';
 if (preg_match('/^.{0,500}$/us', $reason) !== 1) {
-    jsonResponse(422, ['success' => false, 'message' => 'Reason note must be at most 500 characters.']);
+    jsonResponse(422, ['success' => false, 'message' => 'Catatan kendala maksimal 500 karakter.']);
 }
 
 $timezone = new DateTimeZone(BOOKING_TIMEZONE);
@@ -48,10 +48,10 @@ try {
     $targetStmt->execute(['slot_id' => $targetSlotId]);
     $targetPreview = $targetStmt->fetch(PDO::FETCH_ASSOC);
     if (!$targetPreview) {
-        jsonResponse(404, ['success' => false, 'message' => 'Target slot not found.']);
+        jsonResponse(404, ['success' => false, 'message' => 'Slot tujuan tidak ditemukan.']);
     }
     if ($targetPreview['slot_date'] < $now->format('Y-m-d')) {
-        jsonResponse(422, ['success' => false, 'message' => 'Target date must be today or later.']);
+        jsonResponse(422, ['success' => false, 'message' => 'Jadwal tujuan harus hari ini atau setelahnya.']);
     }
 
     ensureTimeSlotsForDate($pdo, (string) $targetPreview['slot_date']);
@@ -72,23 +72,23 @@ try {
     $reservation = $reservationStmt->fetch(PDO::FETCH_ASSOC);
     if (!$reservation) {
         $pdo->rollBack();
-        jsonResponse(404, ['success' => false, 'message' => 'Reservation not found.']);
+        jsonResponse(404, ['success' => false, 'message' => 'Reservasi tidak ditemukan.']);
     }
     if ($reservation['reservation_status'] !== 'active' || $reservation['payment_status'] !== 'paid') {
         $pdo->rollBack();
-        jsonResponse(409, ['success' => false, 'message' => 'Only active paid reservations can be rescheduled.']);
+        jsonResponse(409, ['success' => false, 'message' => 'Hanya reservasi aktif dan lunas yang dapat dijadwalkan ulang.']);
     }
 
     if ((int) $reservation['current_slot_id'] === $targetSlotId) {
         $pdo->rollBack();
-        jsonResponse(422, ['success' => false, 'message' => 'Please choose a slot different from the current schedule.']);
+        jsonResponse(422, ['success' => false, 'message' => 'Pilih slot yang berbeda dari jadwal saat ini.']);
     }
     if (
         $reservation['current_date'] === $targetPreview['slot_date'] &&
         substr((string) $reservation['current_start'], 0, 2) === substr((string) $targetPreview['start_time'], 0, 2)
     ) {
         $pdo->rollBack();
-        jsonResponse(422, ['success' => false, 'message' => 'Please choose a different hour from the current schedule.']);
+        jsonResponse(422, ['success' => false, 'message' => 'Pilih jam yang berbeda dari jadwal saat ini.']);
     }
 
     $hoursToLock = [
@@ -108,24 +108,24 @@ try {
     $target = $targetLockStmt->fetch(PDO::FETCH_ASSOC);
     if (!$target) {
         $pdo->rollBack();
-        jsonResponse(404, ['success' => false, 'message' => 'Target slot not found.']);
+        jsonResponse(404, ['success' => false, 'message' => 'Slot tujuan tidak ditemukan.']);
     }
 
     $targetStart = new DateTimeImmutable($target['slot_date'] . ' ' . $target['start_time'], $timezone);
     if ($targetStart <= new DateTimeImmutable('now', $timezone)) {
         $pdo->rollBack();
-        jsonResponse(422, ['success' => false, 'message' => 'Please choose an upcoming time slot.']);
+        jsonResponse(422, ['success' => false, 'message' => 'Pilih jadwal yang belum lewat.']);
     }
     if (strtolower((string) $target['is_available']) !== 'available') {
         $pdo->rollBack();
-        jsonResponse(409, ['success' => false, 'message' => 'Target slot is closed. Please choose another slot.']);
+        jsonResponse(409, ['success' => false, 'message' => 'Slot tujuan ditutup. Pilih slot lain.']);
     }
 
     expireBookingHolds($pdo);
     $capacity = getBookingHourCapacity($pdo, (string) $target['slot_date'], (string) $target['start_time']);
     if ($capacity['capacity'] < 1 || $capacity['used_count'] >= $capacity['capacity']) {
         $pdo->rollBack();
-        jsonResponse(409, ['success' => false, 'message' => 'Target slot is already full. Please choose another slot.']);
+        jsonResponse(409, ['success' => false, 'message' => 'Slot tujuan sudah penuh. Pilih slot lain.']);
     }
 
     $update = $pdo->prepare("UPDATE reservation
@@ -148,12 +148,12 @@ try {
     ]);
 
     $pdo->commit();
-    jsonResponse(200, ['success' => true, 'message' => 'Reservation rescheduled successfully. Payment remains recorded.']);
+    jsonResponse(200, ['success' => true, 'message' => 'Jadwal reservasi berhasil dipindahkan. Pembayaran tetap tercatat.']);
 } catch (Throwable $error) {
     if ($pdo->inTransaction()) $pdo->rollBack();
     error_log('Admin reservation reschedule error: ' . $error->getMessage());
     if ($error instanceof PDOException && $error->getCode() === '42P01' && str_contains($error->getMessage(), 'reservation_schedule_change')) {
-        jsonResponse(503, ['success' => false, 'message' => 'Rescheduling is not ready yet. Apply the reservation_schedule_change migration first.']);
+        jsonResponse(503, ['success' => false, 'message' => 'Fitur ganti jadwal belum siap. Terapkan migrasi reservation_schedule_change terlebih dahulu.']);
     }
-    jsonResponse(500, ['success' => false, 'message' => 'Failed to reschedule reservation. Check server logs or try again.']);
+    jsonResponse(500, ['success' => false, 'message' => 'Jadwal gagal dipindahkan. Periksa log server atau coba lagi.']);
 }

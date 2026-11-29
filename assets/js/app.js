@@ -18,7 +18,7 @@
     const serviceName = element.getAttribute('data-name');
     const servicePrice = element.getAttribute('data-price');
 
-    console.log("Selected Service:", serviceName, servicePrice);
+    console.log("Layanan Terpilih:", serviceName, servicePrice);
   }
 
 
@@ -32,7 +32,7 @@
 
   // Store the selected schedule.
   let selectedSchedule = {
-    date: "Today, Oct 22",
+    date: "Hari Ini, 22 Okt",
     time: "13:00"
   };
 
@@ -79,10 +79,10 @@
   // 4. Update the schedule summary dynamically.
   function updateSummaryText() {
     const summaryElement = document.getElementById('summary-text');
-    summaryElement.innerText = `${selectedSchedule.date} at ${selectedSchedule.time} WIB.`;
+    summaryElement.innerText = `${selectedSchedule.date} pukul ${selectedSchedule.time} WIB.`;
     
     // Optional: log the updated values to the console.
-    console.log("Selected Schedule:", selectedSchedule);
+    console.log("Jadwal Terpilih:", selectedSchedule);
   }
 
 
@@ -141,7 +141,7 @@ function selectPayment(element) {
     activeRadio.checked = true;
   }
 
-  console.log("Payment method selected");
+  console.log("Metode pembayaran dipilih");
 }
 
 // Shared customer account menu, profile editor, and logout dialog.
@@ -153,7 +153,7 @@ function selectPayment(element) {
 
   const btn = byId('akun-btn');
   const menu = byId('akun-menu');
-  if (!btn || !menu) return;
+  if (!btn || !menu) return; // halaman tanpa menu akun (belum login)
 
   const profileUrl = btn.dataset.profileUrl || '../../backend/api/profile.php';
   const loginUrl = btn.dataset.loginUrl || '/user/login.php';
@@ -182,7 +182,7 @@ function selectPayment(element) {
 
   function showProfile(data) {
     profile = data;
-    const fullName = String(data.full_name || data.username || '').trim() || 'Customer';
+    const fullName = String(data.full_name || data.username || '').trim() || 'Pelanggan';
     const firstName = fullName.split(/\s+/)[0];
 
     setText('akun-initial', firstName.charAt(0).toUpperCase());
@@ -208,12 +208,12 @@ function selectPayment(element) {
       }
       const result = await response.json();
       if (!response.ok || !result.success || !result.data) {
-        throw new Error(result.message || 'Failed to load profile.');
+        throw new Error(result.message || 'Gagal memuat profil.');
       }
       showProfile(result.data);
     } catch (error) {
       console.error('Profile loading error:', error);
-      setText('akun-nama', 'Failed to load profile');
+      setText('akun-nama', 'Profil gagal dimuat');
       errorListeners.forEach((callback) => callback(error));
     }
   }
@@ -349,25 +349,25 @@ function selectPayment(element) {
     const next = input.password.value;
     const confirm = input.confirm.value;
 
-    if (fullName.length < 3) return showError('Full name must be at least 3 characters.');
+    if (fullName.length < 3) return showError('Nama lengkap minimal 3 karakter.');
     if (!/^[\p{L}\p{M}]+(?:[ \t]+[\p{L}\p{M}]+)*$/u.test(fullName)) {
-      return showError('Full name may only contain letters and spaces.');
+      return showError('Nama lengkap hanya boleh berisi huruf dan spasi.');
     }
-    if (phone.replace(/\D/g, '').length < 9) return showError('Phone number must be at least 9 digits.');
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return showError('Please enter a valid email address.');
+    if (phone.replace(/\D/g, '').length < 9) return showError('Nomor handphone minimal 9 digit.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return showError('Format email belum benar.');
 
     // Update the password only when at least one password field is filled in.
     const changingPassword = current !== '' || next !== '' || confirm !== '';
     if (changingPassword) {
-      if (current === '') return showError('Please enter your current password.');
-      if (next === '') return showError('Please enter a new password.');
-      if (next.length < 13) return showError('New password must be at least 13 characters.');
-      if (next.length > 72) return showError('New password must be at most 72 characters.');
-      if (confirm === '') return showError('Please confirm your new password.');
-      if (next !== confirm) return showError('Password confirmation does not match.');
+      if (current === '') return showError('Masukkan password saat ini.');
+      if (next === '') return showError('Masukkan password baru.');
+      if (next.length < 13) return showError('Password baru minimal 13 karakter.');
+      if (next.length > 72) return showError('Password baru maksimal 72 karakter.');
+      if (confirm === '') return showError('Konfirmasi password baru.');
+      if (next !== confirm) return showError('Konfirmasi password tidak sama.');
     }
 
-    if (!csrfToken) return showError('Security token is missing. Please reload the page.');
+    if (!csrfToken) return showError('Token keamanan hilang. Muat ulang halaman.');
 
     const payload = { full_name: fullName, phone_number: phone, email };
     if (changingPassword) {
@@ -379,7 +379,7 @@ function selectPayment(element) {
     const submitLabel = submit ? submit.textContent : '';
     if (submit) {
       submit.disabled = true;
-      submit.textContent = 'Saving…';
+      submit.textContent = 'Menyimpan…';
     }
 
     try {
@@ -399,12 +399,12 @@ function selectPayment(element) {
       }
       const result = await response.json().catch(() => null);
       if (!response.ok || !result?.success) {
-        throw new Error(result?.message || 'Failed to update profile.');
+        throw new Error(result?.message || 'Profil gagal diperbarui.');
       }
 
       showProfile(result.data);
       closePopup(editModal);
-      toast('Profile updated successfully.');
+      toast('Profil berhasil diperbarui.');
     } catch (error) {
       showError(error.message);
     } finally {
