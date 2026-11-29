@@ -64,32 +64,26 @@ require __DIR__ . '/../../includes/header.php';
 
 <main class="max-w-6xl w-full mx-auto my-6 space-y-6">
 
-    <div class="flex items-center gap-2 text-xs md:text-sm text-gray-400 font-medium px-2">
-        <span class="text-gray-400">
-            <strong class="text-gray-700">1</strong> Lokasi
+    <nav aria-label="Tahapan reservasi" class="flex flex-wrap items-center gap-2 text-xs md:text-sm text-gray-400 font-medium px-2">
+        <span class="text-[#0d3b36] font-bold" aria-current="step">
+            <strong class="text-[#0d3b36]">1</strong>
+            Pilih Layanan &amp; Waktu
         </span>
 
-        <span>/</span>
+        <span aria-hidden="true">/</span>
 
-        <span class="text-[#0d3b36] font-bold">
-            <strong class="text-[#0d3b36]">2</strong>
-            Layanan & Jadwal
+        <span>
+            <strong class="text-gray-400">2</strong>
+            Konfirmasi &amp; Pembayaran
         </span>
 
-        <span>/</span>
+        <span aria-hidden="true">/</span>
 
         <span>
             <strong class="text-gray-400">3</strong>
-            Data Diri
+            Nota Reservasi
         </span>
-
-        <span>/</span>
-
-        <span>
-            <strong class="text-gray-400">4</strong>
-            Selesai
-        </span>
-    </div>
+    </nav>
 
     <div class="space-y-4">
 
@@ -99,7 +93,7 @@ require __DIR__ . '/../../includes/header.php';
             </h2>
 
             <span class="text-xs font-bold text-gray-400 tracking-wider">
-                LANGKAH 2/4
+                LANGKAH 1/3
             </span>
         </div>
 

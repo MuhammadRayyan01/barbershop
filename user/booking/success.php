@@ -53,7 +53,32 @@ require_once __DIR__ . '/../../includes/header.php';
     </section>
 
     <div id="success-content" class="hidden">
+        <nav aria-label="Tahapan reservasi" class="mb-6 flex flex-wrap items-center justify-center gap-2 text-xs md:text-sm text-gray-400 font-medium px-2">
+            <span class="text-gray-500">
+                <strong class="text-gray-700">1</strong>
+                Pilih Layanan &amp; Waktu
+            </span>
+
+            <span aria-hidden="true">/</span>
+
+            <span class="text-gray-500">
+                <strong class="text-gray-700">2</strong>
+                Konfirmasi &amp; Pembayaran
+            </span>
+
+            <span aria-hidden="true">/</span>
+
+            <span class="text-[#0d3b36] font-bold" aria-current="step">
+                <strong class="text-[#0d3b36]">3</strong>
+                Nota Reservasi
+            </span>
+        </nav>
+
         <div class="mb-6 text-center">
+            <p class="mb-4 text-xs font-semibold uppercase tracking-widest text-gray-500">
+                Langkah 3 dari 3
+            </p>
+
             <span class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#0d3b36] text-xl font-bold text-white">
                 ✓
             </span>
