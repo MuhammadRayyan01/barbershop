@@ -34,15 +34,9 @@ $isLoggedIn = isset($_SESSION['user_id']);
 
     <nav class="order-last flex w-full items-center justify-center gap-4 border-t border-gray-200/70 pt-3 text-xs font-medium sm:order-none sm:w-auto sm:justify-start sm:border-0 sm:pt-0 sm:text-sm sm:gap-5" aria-label="Main navigation">
       <a href="<?= htmlspecialchars($dashboardUrl, ENT_QUOTES, 'UTF-8') ?>" <?= $activePage === 'dashboard' ? 'aria-current="page"' : '' ?> class="<?= $activePage === 'dashboard' ? 'font-semibold text-[#0d3b36]' : 'text-gray-600 hover:text-[#0d3b36]' ?>">Dashboard</a>
-<<<<<<< HEAD
-      <a href="<?= htmlspecialchars($scheduleUrl, ENT_QUOTES, 'UTF-8') ?>" <?= $activePage === 'schedule' ? 'aria-current="page"' : '' ?> class="<?= $activePage === 'schedule' ? 'font-semibold text-[#0d3b36]' : 'text-gray-600 hover:text-[#0d3b36]' ?>">Jadwal</a>
-      <a href="<?= htmlspecialchars($aboutUrl, ENT_QUOTES, 'UTF-8') ?>" <?= $activePage === 'about' ? 'aria-current="page"' : '' ?> class="<?= $activePage === 'about' ? 'font-semibold text-[#0d3b36]' : 'text-gray-600 hover:text-[#0d3b36]' ?>">Tentang</a>
-      <a href="<?= htmlspecialchars($reservationsUrl, ENT_QUOTES, 'UTF-8') ?>" <?= $activePage === 'reservations' ? 'aria-current="page"' : '' ?> class="<?= $activePage === 'reservations' ? 'font-semibold text-[#0d3b36]' : 'text-gray-600 hover:text-[#0d3b36]' ?>">Reservasi</a>
-=======
       <a href="<?= htmlspecialchars($scheduleUrl, ENT_QUOTES, 'UTF-8') ?>" <?= $activePage === 'schedule' ? 'aria-current="page"' : '' ?> class="<?= $activePage === 'schedule' ? 'font-semibold text-[#0d3b36]' : 'text-gray-600 hover:text-[#0d3b36]' ?>">Schedule</a>
       <a href="<?= htmlspecialchars($aboutUrl, ENT_QUOTES, 'UTF-8') ?>" <?= $activePage === 'about' ? 'aria-current="page"' : '' ?> class="<?= $activePage === 'about' ? 'font-semibold text-[#0d3b36]' : 'text-gray-600 hover:text-[#0d3b36]' ?>">About</a>
       <a href="<?= htmlspecialchars($reservationsUrl, ENT_QUOTES, 'UTF-8') ?>" <?= $activePage === 'reservations' ? 'aria-current="page"' : '' ?> class="<?= $activePage === 'reservations' ? 'font-semibold text-[#0d3b36]' : 'text-gray-600 hover:text-[#0d3b36]' ?>">Reservations</a>
->>>>>>> 4328a1ff32848deaf3250284469f68df37c22c4c
     </nav>
 
     <?php if ($isLoggedIn): ?>
@@ -57,11 +51,7 @@ $isLoggedIn = isset($_SESSION['user_id']);
           <?php else: ?>
             <a href="<?= htmlspecialchars($dashboardUrl, ENT_QUOTES, 'UTF-8') ?>" class="block px-4 py-2 hover:bg-gray-50">Manage Profile</a>
           <?php endif; ?>
-<<<<<<< HEAD
-          <a href="<?= htmlspecialchars($reservationsUrl, ENT_QUOTES, 'UTF-8') ?>" class="block px-4 py-2 hover:bg-gray-50">Riwayat Reservasi</a>
-=======
           <a href="<?= htmlspecialchars($reservationsUrl, ENT_QUOTES, 'UTF-8') ?>" class="block px-4 py-2 hover:bg-gray-50">Reservation History</a>
->>>>>>> 4328a1ff32848deaf3250284469f68df37c22c4c
           <form method="post" action="<?= htmlspecialchars($logoutUrl, ENT_QUOTES, 'UTF-8') ?>">
             <button type="submit" class="block w-full px-4 py-2 text-left text-red-600 hover:bg-red-50">Sign Out</button>
           </form>

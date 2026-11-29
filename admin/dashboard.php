@@ -153,11 +153,7 @@ $adminPageScript = '../assets/js/admin-dashboard.js';
       <form method="get" action="dashboard.php" class="flex flex-wrap items-center gap-3 p-4">
         <div class="flex items-center gap-2 bg-[#f8f8fd] rounded-xl px-4 py-2.5 flex-1 min-w-[200px] max-w-sm">
           <span class="material-symbols-outlined text-[18px] text-slate-500">search</span>
-<<<<<<< HEAD
-          <input id="search" name="q" type="search" value="<?= $escape($query) ?>" placeholder="Cari nama, layanan, telepon, atau ID..." class="w-full bg-transparent outline-none text-sm">
-=======
           <input id="search" name="q" type="search" value="<?= $escape($query) ?>" placeholder="Search name, service, phone, or ID..." class="w-full bg-transparent outline-none text-sm">
->>>>>>> 4328a1ff32848deaf3250284469f68df37c22c4c
         </div>
         <label class="flex items-center gap-2 bg-[#f8f8fd] rounded-xl px-4 py-2.5 text-sm">
           <span class="material-symbols-outlined text-[18px] text-slate-500">calendar_month</span>

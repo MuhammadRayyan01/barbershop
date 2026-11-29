@@ -800,11 +800,7 @@
             'col-span-full mt-2 text-[11px] text-gray-500';
 
         information.textContent =
-<<<<<<< HEAD
-            'Setiap slot berdurasi 1 jam dengan kapasitas maksimal 3 pelanggan.';
-=======
             'Each slot is 1 hour long. Hourly capacity reflects the number of barbers on duty.';
->>>>>>> 4328a1ff32848deaf3250284469f68df37c22c4c
 
         timeGroup.append(information);
 
@@ -1132,93 +1128,3 @@
     });
 
 })();
-<<<<<<< HEAD
-
-// booking page
-
-document.addEventListener('DOMContentLoaded', function() {
-    // 1. Ambil Data Layanan dari API saat halaman dimuat
-    fetch('../../backend/api/get_services.php')
-        .then(response => response.json())
-        .then(res => {
-            const container = document.getElementById('services-container');
-            if (!container) return;
-            container.innerHTML = ''; // Hapus tulisan "Memuat layanan..."
-
-            if (res.status === 'success' && res.data.length > 0) {
-                res.data.forEach(service => {
-                    const btn = document.createElement('button');
-                    btn.type = 'button';
-                    // Styling menyesuaikan kondisi aktif/tidak via event listener (bisa ditambahkan logika css di event click-nya nanti)
-                    btn.className = "service-option aspect-square overflow-hidden rounded-2xl bg-white p-4 text-left shadow-sm transition-all duration-200 flex flex-col justify-between border border-gray-200 hover:border-[#0d3b36]";
-                    btn.dataset.serviceId = service.service_id;
-                    
-                    // Format mata uang IDR
-                    const priceFormatted = new Intl.NumberFormat('id-ID').format(service.price);
-
-                    btn.innerHTML = `
-                      <span>
-                        <span class="block text-sm font-bold leading-tight text-[#0d3b36]">${service.service_name}</span>
-                        <span class="mt-2 block text-[11px] text-gray-600">${service.description || 'Layanan barber'}</span>
-                        <span class="mt-2 inline-flex rounded-full bg-[#e8f3ee] px-2.5 py-1 text-[10px] font-semibold text-[#0d3b36]">${Number(service.duration_minutes) || 30} menit</span>
-                      </span>
-                      <span>
-                        <span class="block text-[10px] text-gray-400">Biaya layanan</span>
-                        <span class="text-sm font-bold text-[#0d3b36]">Rp ${priceFormatted}</span>
-                      </span>
-                    `;
-                    
-                    // Event ketika layanan diklik
-                    btn.addEventListener('click', function() {
-                        // Reset semua border layanan
-                        document.querySelectorAll('.service-option').forEach(b => {
-                            b.classList.remove('border-2', 'border-[#0d3b36]');
-                            b.classList.add('border', 'border-gray-200');
-                        });
-                        // Set layanan aktif
-                        this.classList.remove('border', 'border-gray-200');
-                        this.classList.add('border-2', 'border-[#0d3b36]');
-                        
-                        document.getElementById('selected-service-id').value = service.service_id;
-                    });
-                    
-                    container.appendChild(btn);
-                });
-            } else {
-                container.innerHTML = '<p class="col-span-full rounded-xl bg-white p-5 text-sm text-gray-500">Belum ada layanan aktif.</p>';
-            }
-        });
-
-    // 2. Submit Form via API
-    document.getElementById('booking-form').addEventListener('submit', function(e) {
-        e.preventDefault(); // Mencegah form reload bawaan browser
-        const errorAlert = document.getElementById('error-alert');
-        errorAlert.classList.add('hidden'); // Sembunyikan error lama
-        
-        const formData = new FormData(this);
-
-        fetch('../../backend/api/submit_booking.php', {
-            method: 'POST',
-            body: formData
-        })
-        .then(response => response.json())
-        .then(res => {
-            if (res.status === 'success') {
-                // Backend menyetujui, alihkan pengguna!
-                window.location.href = res.redirect_url;
-            } else {
-                // Tampilkan pesan error dari backend
-                errorAlert.textContent = res.message;
-                errorAlert.classList.remove('hidden');
-            }
-        })
-        .catch(err => {
-            errorAlert.textContent = "Terjadi kesalahan jaringan.";
-            errorAlert.classList.remove('hidden');
-        });
-    });
-});
-
-
-=======
->>>>>>> 4328a1ff32848deaf3250284469f68df37c22c4c

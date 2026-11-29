@@ -16,11 +16,6 @@ addForm.addEventListener('submit', event => {
   const price = digitsOnly(priceInput.value);
   const duration = Number(durationInput.value);
   const errorBox = document.getElementById('f-error');
-<<<<<<< HEAD
-  if (!name || !price || !Number.isInteger(duration) || duration < 15 || duration > 240) {
-    event.preventDefault();
-    errorBox.textContent = 'Nama, harga, dan durasi layanan harus valid (15–240 menit).';
-=======
   if (!name || !SERVICE_NAME_PATTERN.test(name)) {
     event.preventDefault();
     errorBox.textContent = 'Service name may only contain letters and spaces (no numbers or symbols).';
@@ -30,7 +25,6 @@ addForm.addEventListener('submit', event => {
   if (!price || !Number.isInteger(duration) || duration < 15 || duration > 240) {
     event.preventDefault();
     errorBox.textContent = 'Service name, price, and duration must be valid (15–240 minutes).';
->>>>>>> 4328a1ff32848deaf3250284469f68df37c22c4c
     errorBox.classList.remove('hidden');
     return;
   }

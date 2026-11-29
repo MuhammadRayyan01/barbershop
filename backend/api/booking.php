@@ -133,11 +133,7 @@ if ($method === 'GET') {
              FROM time_slot
              WHERE slot_date = CAST(:slot_date AS date)
                AND EXTRACT(MINUTE FROM start_time) = 0
-<<<<<<< HEAD
-               AND end_time = (start_time + INTERVAL '1 hour')::time
-=======
                AND end_time = start_time + INTERVAL '1 hour'
->>>>>>> 4328a1ff32848deaf3250284469f68df37c22c4c
              ORDER BY start_time"
         );
 

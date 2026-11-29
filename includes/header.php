@@ -21,10 +21,6 @@ $headerBodyClass = $userBodyClass ?? 'min-h-screen bg-[#f4f7f5] p-4 text-[#0d3b3
 $dashboardUrl = $assetPrefix . 'user/dashboard/index.php';
 $scheduleUrl = $assetPrefix . 'user/dashboard/schedule.php';
 $reservationsUrl = $assetPrefix . 'user/dashboard/reservations.php';
-<<<<<<< HEAD
-$bookingUrl = $assetPrefix . 'user/booking/booking.php';
-=======
->>>>>>> 4328a1ff32848deaf3250284469f68df37c22c4c
 $aboutUrl = $assetPrefix . 'user/dashboard/aboutUs.html';
 $loginUrl = $assetPrefix . 'user/login.php';
 $logoutUrl = $assetPrefix . 'backend/auth/logout.php';
@@ -61,15 +57,9 @@ $headerNavLink = static function (string $key, string $label, string $url) use (
 
     <nav class="order-last flex w-full items-center justify-center gap-4 border-t border-gray-200/70 pt-3 text-xs font-medium sm:order-none sm:w-auto sm:justify-start sm:border-0 sm:pt-0 sm:text-sm sm:gap-5" aria-label="Main navigation">
       <?= $headerNavLink('dashboard', 'Dashboard', $dashboardUrl) ?>
-<<<<<<< HEAD
-      <?= $headerNavLink('schedule', 'Jadwal', $scheduleUrl) ?>
-      <?= $headerNavLink('about', 'Tentang', $aboutUrl) ?>
-      <?= $headerNavLink('reservations', 'Reservasi', $reservationsUrl) ?>
-=======
       <?= $headerNavLink('schedule', 'Schedule', $scheduleUrl) ?>
       <?= $headerNavLink('about', 'About', $aboutUrl) ?>
       <?= $headerNavLink('reservations', 'Reservations', $reservationsUrl) ?>
->>>>>>> 4328a1ff32848deaf3250284469f68df37c22c4c
     </nav>
 
     <?php if ($headerLoggedIn): ?>
@@ -90,13 +80,8 @@ $headerNavLink = static function (string $key, string $label, string $url) use (
             <p id="akun-email" class="mt-1 break-all text-xs text-gray-600"></p>
             <p id="akun-hp" class="text-xs text-gray-600"></p>
           </div>
-<<<<<<< HEAD
-          <button id="akun-edit-btn" type="button" class="block w-full px-4 py-2 text-left hover:bg-gray-50">Edit Profil</button>
-          <a href="<?= $headerEscape($reservationsUrl) ?>" class="block px-4 py-2 hover:bg-gray-50">Riwayat Reservasi</a>
-=======
           <button id="akun-edit-btn" type="button" class="block w-full px-4 py-2 text-left hover:bg-gray-50">Edit Profile</button>
           <a href="<?= $headerEscape($reservationsUrl) ?>" class="block px-4 py-2 hover:bg-gray-50">Reservation History</a>
->>>>>>> 4328a1ff32848deaf3250284469f68df37c22c4c
           <!-- Normal POST form: works even without JavaScript. app.js shows a confirm popup first. -->
           <form id="akun-logout-form" method="post" action="<?= $headerEscape($logoutUrl) ?>">
             <input type="hidden" name="csrf_token" value="<?= $headerEscape($csrfToken ?? '') ?>">

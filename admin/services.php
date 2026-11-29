@@ -85,16 +85,11 @@ if ($requestMethod === 'POST') {
         $priceText = preg_replace('/\D+/', '', (string) ($_POST['price'] ?? ''));
         $durationMinutes = filter_var($_POST['duration_minutes'] ?? null, FILTER_VALIDATE_INT);
         $editData = ['service_id' => $serviceId ?: '', 'service_name' => $name, 'price' => $priceText, 'description' => $description, 'duration_minutes' => $_POST['duration_minutes'] ?? ''];
-<<<<<<< HEAD
-        if (!$serviceId || $serviceId < 1 || $name === '' || strlen($name) > 255 || $priceText === '' || (float) $priceText > 99999999.99 || strlen($description) > 10000 || $durationMinutes === false || $durationMinutes < 15 || $durationMinutes > 240) {
-            throw new InvalidArgumentException('Periksa kembali nama, harga, deskripsi, dan durasi (15–240 menit).');
-=======
         if ($name === '' || strlen($name) > 255 || preg_match('/^[\p{L}]+(?:\s+[\p{L}]+)*$/u', $name) !== 1) {
             throw new InvalidArgumentException('Service name may only contain letters and spaces (no numbers or symbols).');
         }
         if (!$serviceId || $serviceId < 1 || $priceText === '' || (float) $priceText > 99999999.99 || strlen($description) > 10000 || $durationMinutes === false || $durationMinutes < 15 || $durationMinutes > 240) {
             throw new InvalidArgumentException('Please check the name, price, description, and duration (15–240 minutes).');
->>>>>>> 4328a1ff32848deaf3250284469f68df37c22c4c
         }
 
         $stmt = $pdo->prepare("UPDATE service SET service_name = :name, description = :description, price = :price, duration_minutes = :duration_minutes, updated_at = CURRENT_TIMESTAMP WHERE service_id = :id AND status = 'active' RETURNING service_id");
@@ -127,19 +122,11 @@ $services = [];
 $inactiveServices = [];
 try {
     if ($query === '') {
-<<<<<<< HEAD
-        $stmt = $pdo->query("SELECT service_id, service_name, description, price, duration_minutes FROM service WHERE status = 'active' ORDER BY service_name");
-    } else {
-        $stmt = $pdo->prepare("SELECT service_id, service_name, description, price, duration_minutes
-            FROM service
-            WHERE status = 'active'
-=======
         $stmt = $pdo->query("SELECT service_id, service_name, description, price, duration_minutes, status FROM service WHERE status IN ('active', 'inactive') ORDER BY service_name");
     } else {
         $stmt = $pdo->prepare("SELECT service_id, service_name, description, price, duration_minutes, status
             FROM service
             WHERE status IN ('active', 'inactive')
->>>>>>> 4328a1ff32848deaf3250284469f68df37c22c4c
               AND (
                 to_tsvector('simple', COALESCE(service_name, '') || ' ' || COALESCE(description, '')) @@ websearch_to_tsquery('simple', :search_query)
                 OR service_name ILIKE :partial_name
@@ -152,9 +139,6 @@ try {
             'partial_description' => '%' . $query . '%',
         ]);
     }
-<<<<<<< HEAD
-    $services = $stmt->fetchAll(PDO::FETCH_ASSOC);
-=======
     foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
         if ($row['status'] === 'inactive') {
             $inactiveServices[] = $row;
@@ -162,7 +146,6 @@ try {
             $services[] = $row;
         }
     }
->>>>>>> 4328a1ff32848deaf3250284469f68df37c22c4c
 } catch (PDOException $e) {
     error_log('Admin service list page error: ' . $e->getMessage());
     $services = [];
@@ -190,22 +173,11 @@ $adminPageScript = '../assets/js/admin-services.js';
     <div class="flex flex-wrap items-center gap-3 mt-6">
       <form id="service-search-form" method="get" action="services.php" class="flex flex-1 min-w-[260px] items-center gap-2 bg-white rounded-xl px-4 py-3 shadow-sm">
         <span class="material-symbols-outlined text-[20px] text-slate-500">search</span>
-<<<<<<< HEAD
-        <input id="search" name="q" type="search" value="<?= $escape($query) ?>" placeholder="Cari nama atau deskripsi layanan..." class="w-full bg-transparent outline-none text-sm">
-        <?php if ($query !== ''): ?><a id="clear-search" href="services.php" class="text-slate-400 hover:text-slate-700" aria-label="Hapus pencarian"><span class="material-symbols-outlined text-[18px]">close</span></a><?php endif; ?>
-        <button type="submit" class="rounded-lg bg-[#0d3b36] px-3 py-2 text-xs font-semibold text-white">Cari</button>
-      </form>
-      <span id="total-chip" class="px-3 py-2 rounded-lg bg-indigo-50 text-xs font-semibold text-slate-700">Menampilkan <?= count($services) ?> layanan</span>
-      <span class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-emerald-100 text-xs font-semibold text-emerald-900">
-        <span class="w-1.5 h-1.5 rounded-full bg-emerald-700"></span>Data dari database
-      </span>
-=======
         <input id="search" name="q" type="search" value="<?= $escape($query) ?>" placeholder="Search service name or description..." class="w-full bg-transparent outline-none text-sm">
         <?php if ($query !== ''): ?><a id="clear-search" href="services.php" class="text-slate-400 hover:text-slate-700" aria-label="Clear search"><span class="material-symbols-outlined text-[18px]">close</span></a><?php endif; ?>
         <button type="submit" class="rounded-lg bg-[#0d3b36] px-3 py-2 text-xs font-semibold text-white">Search</button>
       </form>
       <span id="total-chip" class="px-3 py-2 rounded-lg bg-indigo-50 text-xs font-semibold text-slate-700">Showing <?= count($services) ?> active services</span>
->>>>>>> 4328a1ff32848deaf3250284469f68df37c22c4c
     </div>
     <?php if ($pageError !== ''): ?><p class="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700"><?= $escape($pageError) ?></p><?php endif; ?>
     <?php if ($flashMessage !== ''): ?><p class="mt-4 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800"><?= $escape($flashMessage) ?></p><?php endif; ?>
@@ -224,34 +196,18 @@ $adminPageScript = '../assets/js/admin-services.js';
             <tr>
               <th class="text-left font-semibold px-4 py-3">Service Name</th>
               <th class="text-left font-semibold px-4 py-3">Description</th>
-<<<<<<< HEAD
-              <th class="text-center font-semibold px-4 py-3">Durasi</th>
-=======
               <th class="text-center font-semibold px-4 py-3">Duration</th>
->>>>>>> 4328a1ff32848deaf3250284469f68df37c22c4c
               <th class="text-right font-semibold px-4 py-3">Price</th>
               <th class="text-right font-semibold px-4 py-3">Action</th>
             </tr>
           </thead>
           <tbody id="svc-body" class="divide-y divide-slate-100">
             <?php if ($services === []): ?>
-<<<<<<< HEAD
-              <tr><td colspan="6" class="px-4 py-10 text-center text-slate-500">Belum ada layanan aktif.</td></tr>
-=======
               <tr><td colspan="5" class="px-4 py-10 text-center text-slate-500">No active services yet.</td></tr>
->>>>>>> 4328a1ff32848deaf3250284469f68df37c22c4c
             <?php else: foreach ($services as $service): ?>
               <tr class="service-row hover:bg-slate-50" data-name="<?= $escape($service['service_name']) ?>" data-description="<?= $escape($service['description'] ?? '') ?>">
                 <td class="px-4 py-5 font-semibold w-52 service-name"><?= $escape($service['service_name']) ?></td>
                 <td class="px-4 py-5 text-xs text-slate-600 max-w-sm service-description"><?= $escape($service['description'] ?? '-') ?></td>
-<<<<<<< HEAD
-                <td class="px-4 py-5 text-center whitespace-nowrap"><?= (int) $service['duration_minutes'] ?> menit</td>
-                <td class="px-4 py-5 text-right font-bold whitespace-nowrap service-price">Rp <?= number_format((float) $service['price'], 0, ',', '.') ?></td>
-                <td class="px-4 py-5">
-                  <div class="flex items-center justify-end gap-3">
-                    <button type="button" data-act="edit" data-id="<?= (int) $service['service_id'] ?>" data-name="<?= $escape($service['service_name']) ?>" data-price="<?= $escape($service['price']) ?>" data-description="<?= $escape($service['description'] ?? '') ?>" data-duration="<?= (int) $service['duration_minutes'] ?>" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-100 text-emerald-900 text-xs font-semibold hover:bg-emerald-200"><span class="material-symbols-outlined text-[16px]">edit</span>Update</button>
-                    <button type="button" data-act="deactivate" data-id="<?= (int) $service['service_id'] ?>" data-name="<?= $escape($service['service_name']) ?>" class="p-1 text-slate-500 hover:text-red-600" aria-label="Arsipkan" title="Nonaktifkan layanan"><span class="material-symbols-outlined text-[20px]">inventory_2</span></button>
-=======
                 <td class="px-4 py-5 text-center whitespace-nowrap"><?= (int) $service['duration_minutes'] ?> min</td>
                 <td class="px-4 py-5 text-right font-bold whitespace-nowrap service-price">Rp <?= number_format((float) $service['price'], 0, ',', '.') ?></td>
                 <td class="px-4 py-5">
@@ -302,7 +258,6 @@ $adminPageScript = '../assets/js/admin-services.js';
                   <div class="flex items-center justify-end gap-2">
                     <button type="button" data-act="activate" data-id="<?= (int) $service['service_id'] ?>" data-name="<?= $escape($service['service_name']) ?>" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-900 text-xs font-semibold hover:bg-emerald-100"><span class="material-symbols-outlined text-[16px]">check_circle</span>Activate</button>
                     <button type="button" data-act="delete" data-id="<?= (int) $service['service_id'] ?>" data-name="<?= $escape($service['service_name']) ?>" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-50 text-red-700 text-xs font-semibold hover:bg-red-100"><span class="material-symbols-outlined text-[16px]">delete</span>Delete</button>
->>>>>>> 4328a1ff32848deaf3250284469f68df37c22c4c
                   </div>
                 </td>
               </tr>
@@ -340,17 +295,6 @@ $adminPageScript = '../assets/js/admin-services.js';
           </div>
         </div>
         <div>
-<<<<<<< HEAD
-          <div class="flex justify-between mb-2"><label for="f-duration" class="text-sm font-semibold">Durasi layanan</label><span class="text-[11px] text-slate-400">15–240 menit</span></div>
-          <div class="flex items-center gap-3 bg-[#f8f8fd] border border-slate-100 rounded-xl px-4 py-3 focus-within:ring-2 focus-within:ring-[#0d3b36]/40">
-            <span class="material-symbols-outlined text-[20px] text-slate-500">schedule</span>
-            <input id="f-duration" name="duration_minutes" type="number" min="15" max="240" step="5" value="<?= $escape($editData['duration_minutes']) ?>" required class="w-full bg-transparent outline-none text-sm">
-            <span class="text-sm text-slate-500">menit</span>
-          </div>
-        </div>
-        <div>
-          <label for="f-desc" class="text-sm font-semibold block mb-2">Deskripsi Singkat</label>
-=======
           <div class="flex justify-between mb-2"><label for="f-duration" class="text-sm font-semibold">Service Duration</label><span class="text-[11px] text-slate-400">15–240 minutes</span></div>
           <div class="flex items-center gap-3 bg-[#f8f8fd] border border-slate-100 rounded-xl px-4 py-3 focus-within:ring-2 focus-within:ring-[#0d3b36]/40">
             <span class="material-symbols-outlined text-[20px] text-slate-500">schedule</span>
@@ -360,7 +304,6 @@ $adminPageScript = '../assets/js/admin-services.js';
         </div>
         <div>
           <label for="f-desc" class="text-sm font-semibold block mb-2">Short Description</label>
->>>>>>> 4328a1ff32848deaf3250284469f68df37c22c4c
           <textarea id="f-desc" name="description" rows="3" class="w-full bg-[#f8f8fd] border border-slate-100 rounded-xl px-4 py-3 outline-none text-sm focus:ring-2 focus:ring-[#0d3b36]/40"><?= $escape($editData['description']) ?></textarea>
         </div>
         <p id="f-error" class="hidden text-sm text-red-600 bg-red-50 rounded-lg px-4 py-2"></p>

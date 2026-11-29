@@ -271,13 +271,8 @@ require __DIR__ . '/../../includes/header.php';
                 >
 
                 <p class="text-[11px] text-gray-500 mt-2">
-<<<<<<< HEAD
-                    Pilih tanggal untuk melihat ketersediaan.
-                    Jam operasional 10.00–22.00, dengan interval 1 jam.
-=======
                     Select a date to check availability.
                     Operating hours: 10:00–22:00 WIB, in 1-hour intervals.
->>>>>>> 4328a1ff32848deaf3250284469f68df37c22c4c
                 </p>
             </div>
 
@@ -344,11 +339,7 @@ require __DIR__ . '/../../includes/header.php';
                         id="continue-booking"
                         type="submit"
                         disabled
-<<<<<<< HEAD
-                        class="px-5 py-2 bg-gray-400 text-white rounded-xl text-xs font-bold text-center transition-colors disabled:cursor-not-allowed"
-=======
                         class="px-5 py-2 bg-[#0d3b36] disabled:bg-gray-400 hover:bg-[#082724] disabled:hover:bg-gray-400 text-white rounded-xl text-xs font-bold text-center transition-colors duration-200 disabled:cursor-not-allowed"
->>>>>>> 4328a1ff32848deaf3250284469f68df37c22c4c
                     >
                         Continue to Payment &rarr;
                     </button>

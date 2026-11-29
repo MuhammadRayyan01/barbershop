@@ -130,10 +130,7 @@ try {
             OR u.full_name ILIKE :name_partial
             OR to_tsvector('simple', COALESCE(s.service_name, '') || ' ' || COALESCE(s.description, '')) @@ websearch_to_tsquery('simple', :service_search)
             OR s.service_name ILIKE :service_partial
-<<<<<<< HEAD
-=======
             OR COALESCE(ads.additional_service_name, '') ILIKE :additional_service_partial
->>>>>>> 4328a1ff32848deaf3250284469f68df37c22c4c
             OR u.phone_number ILIKE :phone_query
             OR CAST(r.reservation_id AS text) = :id_query
         )";
@@ -142,10 +139,7 @@ try {
             'name_partial' => '%' . $query . '%',
             'service_search' => $query,
             'service_partial' => '%' . $query . '%',
-<<<<<<< HEAD
-=======
             'additional_service_partial' => '%' . $query . '%',
->>>>>>> 4328a1ff32848deaf3250284469f68df37c22c4c
             'phone_query' => '%' . $query . '%',
             'id_query' => $query,
         ];

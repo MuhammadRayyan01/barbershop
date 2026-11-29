@@ -5,15 +5,12 @@ const serviceActionForm = document.getElementById('service-action-form');
 const serviceActionType = document.getElementById('service-action-type');
 const serviceActionId = document.getElementById('service-action-id');
 
-<<<<<<< HEAD
-=======
 function submitServiceAction(action, id) {
   serviceActionType.value = action;
   serviceActionId.value = id;
   serviceActionForm.requestSubmit();
 }
 
->>>>>>> 4328a1ff32848deaf3250284469f68df37c22c4c
 document.getElementById('svc-body').addEventListener('click', async event => {
   const button = event.target.closest('[data-act]');
   if (!button) return;
@@ -84,11 +81,6 @@ serviceForm.addEventListener('submit', event => {
   const price = digitsOnly(document.getElementById('f-price').value);
   const duration = Number(document.getElementById('f-duration').value);
   const errorBox = document.getElementById('f-error');
-<<<<<<< HEAD
-  if (!name || !price || !Number.isInteger(duration) || duration < 15 || duration > 240) {
-    event.preventDefault();
-    errorBox.textContent = 'Nama, harga, dan durasi layanan harus valid (15–240 menit).';
-=======
   if (!name || !SERVICE_NAME_PATTERN.test(name)) {
     event.preventDefault();
     errorBox.textContent = 'Service name may only contain letters and spaces (no numbers or symbols).';
@@ -98,7 +90,6 @@ serviceForm.addEventListener('submit', event => {
   if (!price || !Number.isInteger(duration) || duration < 15 || duration > 240) {
     event.preventDefault();
     errorBox.textContent = 'Service name, price, and duration must be valid (15–240 minutes).';
->>>>>>> 4328a1ff32848deaf3250284469f68df37c22c4c
     errorBox.classList.remove('hidden');
     return;
   }

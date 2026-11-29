@@ -1,20 +1,9 @@
 <?php
 declare(strict_types=1);
 
-<<<<<<< HEAD
-/*
-|--------------------------------------------------------------------------
-| Booking configuration
-|--------------------------------------------------------------------------
-|
-| Each clock hour is one booking slot with a maximum capacity of 3 bookings.
-|
-*/
-=======
 // Booking configuration
 // Each clock hour has a maximum capacity of 3 bookings.
 // Each one-hour slot uses this capacity.
->>>>>>> 4328a1ff32848deaf3250284469f68df37c22c4c
 
 const BOOKING_SLOT_CAPACITY = 3;
 const BOOKING_HOLD_DURATION_MINUTES = 5;
@@ -27,21 +16,9 @@ const BOOKING_SLOT_INTERVAL_MINUTES = 60;
 const BOOKING_TIMEZONE = 'Asia/Jakarta';
 
 
-<<<<<<< HEAD
-/*
-|--------------------------------------------------------------------------
-| Generate time slots for a date
-|--------------------------------------------------------------------------
-|
-| Creates one-hour slots from 10:00 until 22:00.
-| Existing slots are not duplicated.
-|
-*/
-=======
 // Generate time slots for a date
 // Creates one-hour slots from 10:00 until 22:00.
 // Existing slots are not duplicated.
->>>>>>> 4328a1ff32848deaf3250284469f68df37c22c4c
 
 function ensureTimeSlotsForDate(PDO $pdo, string $date): void
 {
@@ -64,35 +41,19 @@ function ensureTimeSlotsForDate(PDO $pdo, string $date): void
         SELECT
             CAST(:slot_date AS date),
             times.start_time::time,
-<<<<<<< HEAD
-            (times.start_time + make_interval(mins => :slot_duration_minutes))::time
-        FROM generate_series(
-            TIMESTAMP '2000-01-01 10:00:00',
-            TIMESTAMP '2000-01-01 21:00:00',
-            make_interval(mins => :slot_interval_minutes)
-=======
             (times.start_time + INTERVAL '1 hour')::time
         FROM generate_series(
             TIMESTAMP '2000-01-01 10:00:00',
             TIMESTAMP '2000-01-01 21:00:00',
             INTERVAL '1 hour'
->>>>>>> 4328a1ff32848deaf3250284469f68df37c22c4c
         ) AS times(start_time)
         ON CONFLICT (slot_date, start_time, end_time)
         DO NOTHING"
     );
 
-<<<<<<< HEAD
-    $stmt->execute([
-        'slot_date' => $date,
-        'slot_duration_minutes' => BOOKING_SLOT_INTERVAL_MINUTES,
-        'slot_interval_minutes' => BOOKING_SLOT_INTERVAL_MINUTES,
-    ]);
-=======
  $stmt->execute([
     'slot_date' => $date,
 ]);
->>>>>>> 4328a1ff32848deaf3250284469f68df37c22c4c
 }
 
 
@@ -116,26 +77,11 @@ function expireBookingHolds(PDO $pdo): int
 }
 
 
-<<<<<<< HEAD
-/*
-|--------------------------------------------------------------------------
-| Lock a date and clock hour
-|--------------------------------------------------------------------------
-|
-| The slot represents one complete clock hour.
-| This prevents simultaneous requests from exceeding hourly capacity.
-|
-| IMPORTANT:
-| Call this function inside an active database transaction.
-|
-*/
-=======
 // Lock a date and clock hour
 // Requests for a clock hour use the same lock.
 // This prevents simultaneous requests from exceeding hourly capacity.
 // IMPORTANT:
 // Call this function inside an active database transaction.
->>>>>>> 4328a1ff32848deaf3250284469f68df37c22c4c
 
 function lockBookingHour(
     PDO $pdo,
@@ -220,20 +166,6 @@ function getBookingSlot(PDO $pdo, int $slotId): ?array
 }
 
 
-<<<<<<< HEAD
-/*
-|--------------------------------------------------------------------------
-| Calculate shared hourly capacity
-|--------------------------------------------------------------------------
-|
-| Counts:
-| 1. Active permanent reservations.
-| 2. Active temporary holds that have not expired.
-|
-| Counts reservations and active holds for the selected clock hour.
-|
-*/
-=======
 /**
  * Only full-hour slots are bookable through the current customer flow.
  * Legacy half-hour rows remain in the database to preserve old reservations.
@@ -265,7 +197,6 @@ function isBookableHourlySlot(array $slot): bool
 // 1. Active permanent reservations.
 // 2. Active temporary holds that have not expired.
 // All booking records in the clock hour count toward the slot capacity.
->>>>>>> 4328a1ff32848deaf3250284469f68df37c22c4c
 
 function getBookingHourCapacity(
     PDO $pdo,

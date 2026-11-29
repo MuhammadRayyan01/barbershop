@@ -187,11 +187,7 @@ $adminPageScript = '../assets/js/refunds.js';
         </table>
       </div>
 
-<<<<<<< HEAD
-      <p class="px-4 py-4 text-xs text-slate-500 no-print">Menampilkan <?= count($refunds) ?> dari <?= (int) $allTotal ?> riwayat pembatalan.</p>
-=======
       <p class="px-4 py-4 text-xs text-slate-500 no-print">Showing <?= count($refunds) ?> of <?= (int) $allTotal ?> cancellation records.</p>
->>>>>>> 4328a1ff32848deaf3250284469f68df37c22c4c
     </section>
   </main>
 
