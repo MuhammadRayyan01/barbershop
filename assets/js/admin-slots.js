@@ -17,8 +17,8 @@ if (bulkForm) {
 
     if (statusText) {
       statusText.textContent = changedCount > 0
-        ? `${changedCount} slot diubah dan belum disimpan.`
-        : 'Ubah beberapa slot sekaligus lalu klik Simpan Perubahan.';
+        ? `${changedCount} slot(s) modified and unsaved.`
+        : 'Edit multiple slots at once, then click Save Changes.';
       statusText.classList.toggle('text-emerald-800', changedCount > 0);
       statusText.classList.toggle('text-slate-500', changedCount === 0);
     }
@@ -44,9 +44,9 @@ if (bulkForm) {
 
     event.preventDefault();
     const confirmed = await confirmDialog({
-      title: 'Simpan & tutup slot waktu?',
-      message: `Slot pukul ${closingHours.join(', ')} WIB akan ditutup dan tidak ditawarkan kepada pelanggan untuk booking.`,
-      okLabel: 'Simpan Perubahan',
+      title: 'Save & close time slots?',
+      message: `Time slot(s) at ${closingHours.join(', ')} WIB will be closed and hidden from customer booking.`,
+      okLabel: 'Save Changes',
       danger: true,
     });
     if (!confirmed) return;

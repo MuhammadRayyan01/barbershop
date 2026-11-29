@@ -18,13 +18,13 @@ addForm.addEventListener('submit', event => {
   const errorBox = document.getElementById('f-error');
   if (!name || !SERVICE_NAME_PATTERN.test(name)) {
     event.preventDefault();
-    errorBox.textContent = 'Nama layanan hanya boleh berisi huruf dan spasi (tanpa angka atau simbol).';
+    errorBox.textContent = 'Service name may only contain letters and spaces (no numbers or symbols).';
     errorBox.classList.remove('hidden');
     return;
   }
   if (!price || !Number.isInteger(duration) || duration < 15 || duration > 240) {
     event.preventDefault();
-    errorBox.textContent = 'Nama, harga, dan durasi layanan harus valid (15–240 menit).';
+    errorBox.textContent = 'Service name, price, and duration must be valid (15–240 minutes).';
     errorBox.classList.remove('hidden');
     return;
   }
@@ -40,7 +40,7 @@ if (additionalNameInput && additionalNameInput.form) {
     const addName = additionalNameInput.value.trim();
     if (!addName || !SERVICE_NAME_PATTERN.test(addName)) {
       event.preventDefault();
-      additionalNameInput.setCustomValidity('Nama layanan tambahan hanya boleh berisi huruf dan spasi (tanpa angka atau simbol).');
+      additionalNameInput.setCustomValidity('Additional service name may only contain letters and spaces (no numbers or symbols).');
       additionalNameInput.reportValidity();
     }
   });

@@ -11,7 +11,7 @@ $escape = static fn($value): string => htmlspecialchars((string) $value, ENT_QUO
 
 if (!$reservationId) {
     http_response_code(400);
-    $pageError = 'ID reservasi tidak valid.';
+    $pageError = 'Invalid reservation ID.';
 } else {
     try {
         $stmt = $pdo->prepare("SELECT r.reservation_id, r.reservation_status::text AS reservation_status,
@@ -35,33 +35,33 @@ if (!$reservationId) {
 
         if (!$reservation) {
             http_response_code(404);
-            $pageError = 'Nota reservasi tidak ditemukan.';
+            $pageError = 'Reservation receipt not found.';
         }
     } catch (PDOException $e) {
         error_log('Invoice page error: ' . $e->getMessage());
         http_response_code(500);
-        $pageError = 'Nota gagal dimuat.';
+        $pageError = 'Failed to load receipt.';
     }
 }
 
 $paymentStatus = (string) ($reservation['payment_status'] ?? 'pending');
 $paymentLabels = [
-    'paid' => 'Lunas',
-    'pending' => 'Menunggu pembayaran',
-    'verification pending' => 'Menunggu verifikasi',
-    'failed' => 'Gagal',
-    'refunded' => 'Dikembalikan',
+    'paid' => 'Paid',
+    'pending' => 'Awaiting payment',
+    'verification pending' => 'Pending verification',
+    'failed' => 'Failed',
+    'refunded' => 'Refunded',
 ];
-$paymentLabel = $paymentLabels[$paymentStatus] ?? 'Belum ada pembayaran';
-$monthNames = [1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+$paymentLabel = $paymentLabels[$paymentStatus] ?? 'No payment yet';
+$monthNames = [1 => 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 $date = $reservation ? new DateTimeImmutable((string) $reservation['slot_date'], new DateTimeZone('Asia/Jakarta')) : null;
 ?>
 <!DOCTYPE html>
-<html lang="id">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Nota Reservasi | Pemon Barbershop</title>
+  <title>Booking Receipt | Pemon Barbershop</title>
   <link rel="stylesheet" href="../../assets/css/tailwind.css">
   <style>
     @media print {
@@ -75,47 +75,47 @@ $date = $reservation ? new DateTimeImmutable((string) $reservation['slot_date'],
   <main class="receipt mx-auto max-w-xl rounded-2xl border border-gray-100 bg-white p-6 shadow-sm sm:p-8">
     <?php if ($pageError !== ''): ?>
       <section role="alert" class="text-center">
-        <h1 class="text-xl font-bold text-red-700">Nota tidak tersedia</h1>
+        <h1 class="text-xl font-bold text-red-700">Receipt unavailable</h1>
         <p class="mt-2 text-sm text-gray-600"><?= $escape($pageError) ?></p>
       </section>
     <?php else: ?>
       <div class="text-center">
         <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#0d3b36] text-xl font-bold text-white">P</span>
         <h1 class="mt-3 text-xl font-extrabold">Pemon Barbershop</h1>
-        <p class="mt-1 text-xs text-gray-500">Jl. Senopati No. 42, Kebayoran Baru, Jakarta Selatan</p>
+        <p class="mt-1 text-xs text-gray-500">Jl. Senopati No. 42, Kebayoran Baru, South Jakarta</p>
         <p class="mt-5 text-2xl font-extrabold">Rp <?= number_format((float) $reservation['total_payment'], 0, ',', '.') ?></p>
-        <span class="mt-2 inline-flex rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">Nota reservasi</span>
+        <span class="mt-2 inline-flex rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">Booking receipt</span>
       </div>
 
       <div class="my-6 border-t border-dashed border-gray-300"></div>
 
       <dl class="space-y-4 text-sm">
-        <div class="flex justify-between gap-4"><dt class="text-gray-500">No. nota</dt><dd class="text-right font-medium">INV-<?= str_pad((string) $reservation['invoice_id'], 6, '0', STR_PAD_LEFT) ?></dd></div>
-        <div class="flex justify-between gap-4"><dt class="text-gray-500">Kode booking</dt><dd class="text-right font-medium">PMN-<?= (int) $reservation['reservation_id'] ?></dd></div>
-        <div class="flex justify-between gap-4"><dt class="text-gray-500">Tanggal reservasi</dt><dd class="text-right font-medium"><?= $escape($date->format('d') . ' ' . $monthNames[(int) $date->format('n')] . ' ' . $date->format('Y')) ?></dd></div>
-        <div class="flex justify-between gap-4"><dt class="text-gray-500">Waktu</dt><dd class="text-right font-medium"><?= $escape(substr((string) $reservation['start_time'], 0, 5)) ?>–<?= $escape(substr((string) $reservation['end_time'], 0, 5)) ?> WIB</dd></div>
-        <div class="flex justify-between gap-4"><dt class="text-gray-500">Nama pemesan</dt><dd class="text-right font-medium"><?= $escape($reservation['full_name']) ?></dd></div>
-        <div class="flex justify-between gap-4"><dt class="text-gray-500">No. telepon</dt><dd class="text-right font-medium"><?= $escape($reservation['phone_number']) ?></dd></div>
+        <div class="flex justify-between gap-4"><dt class="text-gray-500">Receipt No.</dt><dd class="text-right font-medium">INV-<?= str_pad((string) $reservation['invoice_id'], 6, '0', STR_PAD_LEFT) ?></dd></div>
+        <div class="flex justify-between gap-4"><dt class="text-gray-500">Booking code</dt><dd class="text-right font-medium">PMN-<?= (int) $reservation['reservation_id'] ?></dd></div>
+        <div class="flex justify-between gap-4"><dt class="text-gray-500">Reservation date</dt><dd class="text-right font-medium"><?= $escape($date->format('d') . ' ' . $monthNames[(int) $date->format('n')] . ' ' . $date->format('Y')) ?></dd></div>
+        <div class="flex justify-between gap-4"><dt class="text-gray-500">Time</dt><dd class="text-right font-medium"><?= $escape(substr((string) $reservation['start_time'], 0, 5)) ?>–<?= $escape(substr((string) $reservation['end_time'], 0, 5)) ?> WIB</dd></div>
+        <div class="flex justify-between gap-4"><dt class="text-gray-500">Customer name</dt><dd class="text-right font-medium"><?= $escape($reservation['full_name']) ?></dd></div>
+        <div class="flex justify-between gap-4"><dt class="text-gray-500">Phone number</dt><dd class="text-right font-medium"><?= $escape($reservation['phone_number']) ?></dd></div>
       </dl>
 
       <div class="my-6 border-t border-dashed border-gray-300"></div>
 
       <div class="space-y-3 text-sm">
-        <div class="flex justify-between gap-4"><span class="text-gray-500">Layanan</span><span class="text-right font-medium"><?= $escape($reservation['service_name']) ?></span></div>
+        <div class="flex justify-between gap-4"><span class="text-gray-500">Service</span><span class="text-right font-medium"><?= $escape($reservation['service_name']) ?></span></div>
         <?php if ($reservation['additional_service_price'] !== null && (float) $reservation['additional_service_price'] > 0): ?>
-          <div class="flex justify-between gap-4"><span class="text-gray-500">Layanan tambahan<?= !empty($reservation['additional_service_name']) ? ' · ' . $escape($reservation['additional_service_name']) : '' ?></span><span class="font-medium">Rp <?= number_format((float) $reservation['additional_service_price'], 0, ',', '.') ?></span></div>
+          <div class="flex justify-between gap-4"><span class="text-gray-500">Additional service<?= !empty($reservation['additional_service_name']) ? ' · ' . $escape($reservation['additional_service_name']) : '' ?></span><span class="font-medium">Rp <?= number_format((float) $reservation['additional_service_price'], 0, ',', '.') ?></span></div>
         <?php endif; ?>
         <div class="flex justify-between gap-4 border-t border-gray-200 pt-3 font-bold"><span>Total</span><span>Rp <?= number_format((float) $reservation['total_payment'], 0, ',', '.') ?></span></div>
-        <div class="flex justify-between gap-4"><span class="text-gray-500">Status pembayaran</span><span class="text-right font-semibold"><?= $escape($paymentLabel) ?></span></div>
-        <div class="flex justify-between gap-4"><span class="text-gray-500">Metode</span><span class="text-right font-medium"><?= $escape($reservation['payment_type'] === 'midtrans_snap' ? 'Midtrans' : ($reservation['payment_type'] ?? 'Belum dipilih')) ?></span></div>
+        <div class="flex justify-between gap-4"><span class="text-gray-500">Payment status</span><span class="text-right font-semibold"><?= $escape($paymentLabel) ?></span></div>
+        <div class="flex justify-between gap-4"><span class="text-gray-500">Method</span><span class="text-right font-medium"><?= $escape($reservation['payment_type'] === 'midtrans_snap' ? 'Midtrans' : ($reservation['payment_type'] ?? 'Not selected')) ?></span></div>
       </div>
 
-      <p class="mt-6 text-center text-xs text-gray-500">Terima kasih telah memilih Pemon Barbershop.</p>
+      <p class="mt-6 text-center text-xs text-gray-500">Thank you for choosing Pemon Barbershop.</p>
     <?php endif; ?>
 
     <div class="no-print mt-6 flex justify-center gap-3">
-      <a href="success.php?reservation_id=<?= (int) ($reservation['reservation_id'] ?? $reservationId ?? 0) ?>" class="rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-semibold text-gray-700">Kembali</a>
-      <?php if ($reservation): ?><button type="button" onclick="window.print()" class="rounded-xl bg-[#0d3b36] px-4 py-2.5 text-sm font-semibold text-white">Cetak nota</button><?php endif; ?>
+      <a href="success.php?reservation_id=<?= (int) ($reservation['reservation_id'] ?? $reservationId ?? 0) ?>" class="rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-semibold text-gray-700">Back</a>
+      <?php if ($reservation): ?><button type="button" onclick="window.print()" class="rounded-xl bg-[#0d3b36] px-4 py-2.5 text-sm font-semibold text-white">Print receipt</button><?php endif; ?>
     </div>
   </main>
 </body>

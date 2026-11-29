@@ -22,12 +22,12 @@ document.addEventListener('DOMContentLoaded', ()=>{
         errorMessage.classList.add('hidden');
 
         if(!login || !password){
-            showMessage('email and password required.');
+            showMessage('Username/email and password are required.');
             return;
         }
 
         submitButton.disabled=true; 
-        submitButton.innerHTML = 'Memproses....';
+        submitButton.innerHTML = 'Signing in...';
         submitButton.classList.add('opacity-70', 'cursor-not-allowed');
 
         try{
@@ -44,7 +44,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
             const result = await response.json();
 
             if(!response.ok || !result.success){
-                throw new Error(result.message || 'login failed. please try again.');
+                throw new Error(result.message || 'Sign in failed. Please try again.');
             }
 
             console.log('login successful: ', result.data);
@@ -55,10 +55,10 @@ document.addEventListener('DOMContentLoaded', ()=>{
                 : 'dashboard/index.php';
         }catch(error){
             console.error('login error: ', error);
-            showMessage(error.message || 'unable to connect to the server.');
+            showMessage(error.message || 'Unable to connect to the server.');
         }finally{
             submitButton.disabled = false;
-            submitButton.innerHTML = 'Masuk <span class="material-symbols-outlined text-[18px]">arrow_forward</span>';
+            submitButton.innerHTML = 'Sign In <span class="material-symbols-outlined text-[18px]">arrow_forward</span>';
 
             submitButton.classList.remove('opacity-70', 'cursor-not-allowed');
         }

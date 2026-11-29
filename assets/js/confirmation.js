@@ -32,7 +32,7 @@
     function formatDate(value) {
         const date = new Date(`${value}T00:00:00+07:00`);
 
-        return new Intl.DateTimeFormat('id-ID', {
+        return new Intl.DateTimeFormat('en-GB', {
             day: 'numeric',
             month: 'long',
             year: 'numeric',
@@ -80,7 +80,7 @@
 
             if (!response.ok || !result.success) {
                 throw new Error(
-                    result.message || 'Gagal memuat detail booking.'
+                    result.message || 'Failed to load booking details.'
                 );
             }
 
@@ -91,7 +91,7 @@
             holdToken = data.hold_token;
 
             if (!holdToken) {
-                throw new Error('Token booking tidak valid.');
+                throw new Error('Invalid booking token.');
             }
 
             document.getElementById('confirm-service-name').textContent =
@@ -99,7 +99,7 @@
 
             const additionalService = data.additional_service_name
                 ? `${data.additional_service_name} (${formatCurrency(data.additional_service_price || 0)})`
-                : 'Tidak ada';
+                : 'None';
             document.getElementById('confirm-additional-service').textContent =
                 additionalService;
 
@@ -154,7 +154,7 @@
 
         if (!response.ok || !result?.success) {
             throw new Error(
-                result?.message || 'Server gagal memproses permintaan.'
+                result?.message || 'The server failed to process the request.'
             );
         }
 
@@ -177,7 +177,7 @@
                     url.protocol !== 'https:' ||
                     !allowedHosts.includes(url.hostname)
                 ) {
-                    throw new Error('URL Midtrans tidak valid.');
+                    throw new Error('Invalid Midtrans URL.');
                 }
 
                 url.searchParams.set('client-key', clientKey);
@@ -200,7 +200,7 @@
                     existingScript.addEventListener(
                         'error',
                         () => reject(
-                            new Error('Gagal memuat Midtrans Snap.')
+                            new Error('Failed to load Midtrans Snap.')
                         ),
                         { once: true }
                     );
@@ -218,7 +218,7 @@
 
                 script.onerror = () => {
                     reject(
-                        new Error('Gagal memuat Midtrans Snap.')
+                        new Error('Failed to load Midtrans Snap.')
                     );
                 };
 
@@ -234,9 +234,9 @@
     async function verifyPaymentAndRedirect(csrfToken) {
         verifyOnly = true;
         button.disabled = true;
-        button.textContent = 'Memverifikasi pembayaran...';
+        button.textContent = 'Verifying payment...';
         showPaymentMessage(
-            'Pembayaran diterima. Sedang memverifikasi reservasi Anda...',
+            'Payment received. Verifying your reservation...',
             'success'
         );
 
@@ -270,17 +270,17 @@
                 if (result?.booking_status === 'manual_review') {
                     verifyOnly = false;
                     showPaymentMessage(
-                        result.message || 'Pembayaran diterima, tetapi reservasi perlu diperiksa admin.',
+                        result.message || 'Payment received, but your reservation requires admin review.',
                         'info'
                     );
                     button.disabled = true;
-                    button.textContent = 'Pembayaran diterima';
+                    button.textContent = 'Payment received';
                     return;
                 }
 
                 if (!response.ok && response.status !== 202) {
                     throw new Error(
-                        result?.message || 'Status pembayaran belum dapat diperiksa.'
+                        result?.message || 'Unable to check payment status yet.'
                     );
                 }
             } catch (error) {
@@ -291,11 +291,11 @@
         }
 
         showPaymentMessage(
-            'Pembayaran belum terkonfirmasi ke aplikasi. Tekan “Periksa status pembayaran” untuk mencoba lagi.',
+            'Payment has not been confirmed by the app yet. Click "Check payment status" to try again.',
             'info'
         );
         button.disabled = false;
-        button.textContent = 'Periksa status pembayaran';
+        button.textContent = 'Check payment status';
     }
 
     // Ask OUR backend to verify the payment with Midtrans.
@@ -306,7 +306,7 @@
         verifying = true;
 
         button.disabled = true;
-        button.textContent = 'Memverifikasi pembayaran...';
+        button.textContent = 'Verifying payment...';
 
         const maxAttempts = 20;      // about 1 minute
         const delayMs = 3000;
@@ -342,7 +342,7 @@
                     awaitingVerification = false;
 
                     showPaymentMessage(
-                        'Pembayaran berhasil dan booking Anda terkonfirmasi.',
+                        'Payment successful and your booking is confirmed.',
                         'success'
                     );
 
@@ -357,7 +357,7 @@
                 if (result?.booking_status === 'manual_review') {
                     awaitingVerification = false;
                     showPaymentMessage(result.message, 'error');
-                    button.textContent = 'Hubungi barbershop';
+                    button.textContent = 'Contact barbershop';
                     return;
                 }
 
@@ -365,10 +365,10 @@
                 if (result?.retry === false) {
                     awaitingVerification = false;
                     showPaymentMessage(
-                        result.message || 'Pembayaran tidak dapat diverifikasi.',
+                        result.message || 'Payment could not be verified.',
                         'error'
                     );
-                    button.textContent = 'Tidak dapat diverifikasi';
+                    button.textContent = 'Unable to verify';
                     return;
                 }
 
@@ -379,10 +379,10 @@
                 ) {
                     awaitingVerification = false;
                     showPaymentMessage(
-                        'Pembayaran tidak berhasil. Silakan pilih jadwal lagi.',
+                        'Payment was unsuccessful. Please select a new schedule.',
                         'error'
                     );
-                    button.textContent = 'Pembayaran gagal';
+                    button.textContent = 'Payment failed';
                     return;
                 }
 
@@ -392,11 +392,11 @@
 
             // Gave up waiting. The customer can press the button to check again.
             showPaymentMessage(
-                'Pembayaran belum terkonfirmasi. Jika Anda sudah membayar, jangan bayar lagi. Tekan tombol untuk memeriksa ulang.',
+                'Payment has not been confirmed yet. If you have already paid, do not pay again. Click the button to recheck.',
                 'info'
             );
             button.disabled = false;
-            button.textContent = 'Periksa pembayaran';
+            button.textContent = 'Check payment';
 
         } finally {
             verifying = false;
@@ -410,7 +410,7 @@
 
         if (!holdToken) {
             showPaymentMessage(
-                'Booking tidak ditemukan. Silakan muat ulang halaman.',
+                'Booking not found. Please reload the page.',
                 'error'
             );
             return;
@@ -420,7 +420,7 @@
 
         if (!csrfToken) {
             showPaymentMessage(
-                'Sesi formulir berakhir. Muat ulang halaman.',
+                'Form session expired. Please reload the page.',
                 'error'
             );
             return;
@@ -433,7 +433,7 @@
         }
 
         button.disabled = true;
-        button.textContent = 'Menyiapkan pembayaran...';
+        button.textContent = 'Preparing payment...';
 
         message.classList.add('hidden');
 
@@ -456,7 +456,7 @@
                 !payment.snap_url
             ) {
                 throw new Error(
-                    'Informasi pembayaran Midtrans tidak lengkap.'
+                    'Midtrans payment information is incomplete.'
                 );
             }
 
@@ -467,10 +467,10 @@
             );
 
             if (!window.snap) {
-                throw new Error('Midtrans Snap belum berhasil dimuat.');
+                throw new Error('Midtrans Snap failed to load.');
             }
 
-            button.textContent = 'Menunggu pembayaran...';
+            button.textContent = 'Waiting for payment...';
 
             // Open Midtrans payment popup.
             window.snap.pay(payment.snap_token, {
@@ -480,7 +480,7 @@
                     awaitingVerification = true;
 
                     showPaymentMessage(
-                        'Pembayaran diterima. Backend sedang memverifikasi pembayaran Anda.',
+                        'Payment received. Our server is verifying your payment.',
                         'success'
                     );
 
@@ -494,12 +494,12 @@
                     awaitingVerification = true;
 
                     showPaymentMessage(
-                        'Pembayaran sedang menunggu penyelesaian. Silakan ikuti instruksi Midtrans.',
+                        'Payment is pending completion. Please follow the Midtrans instructions.',
                         'info'
                     );
 
                     button.disabled = false;
-                    button.textContent = 'Periksa status pembayaran';
+                    button.textContent = 'Check payment status';
                 },
 
                 onError: function (result) {
@@ -507,12 +507,12 @@
                     verifyOnly = false;
 
                     showPaymentMessage(
-                        'Pembayaran belum berhasil. Silakan coba lagi.',
+                        'Payment could not be completed. Please try again.',
                         'error'
                     );
 
                     button.disabled = false;
-                    button.textContent = 'Coba pembayaran lagi';
+                    button.textContent = 'Try payment again';
                 },
 
                 onClose: function () {
@@ -523,12 +523,12 @@
                     }
 
                     showPaymentMessage(
-                        'Jendela pembayaran ditutup. Booking Anda masih mengikuti waktu berlaku hold.',
+                        'Payment window closed. Your booking remains reserved while the hold is active.',
                         'info'
                     );
 
                     button.disabled = false;
-                    button.textContent = 'Lanjutkan Pembayaran';
+                    button.textContent = 'Continue Payment';
                 }
             });
 
@@ -536,12 +536,12 @@
             console.error('Payment preparation error:', error);
 
             showPaymentMessage(
-                error.message || 'Pembayaran gagal disiapkan. Coba lagi.',
+                error.message || 'Failed to prepare payment. Please try again.',
                 'error'
             );
 
             button.disabled = false;
-            button.textContent = 'Coba pembayaran lagi';
+            button.textContent = 'Try payment again';
         }
     });
 

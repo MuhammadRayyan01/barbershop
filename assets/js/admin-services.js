@@ -28,9 +28,9 @@ document.getElementById('svc-body').addEventListener('click', async event => {
 
   if (button.dataset.act === 'deactivate') {
     const confirmed = await confirmDialog({
-      title: 'Nonaktifkan layanan?',
-      message: `"${button.dataset.name}" akan dipindahkan ke daftar Layanan Tidak Aktif dan tidak tampil di halaman booking.`,
-      okLabel: 'Nonaktifkan',
+      title: 'Deactivate service?',
+      message: `"${button.dataset.name}" will be moved to Inactive Services and hidden from the booking page.`,
+      okLabel: 'Deactivate',
       danger: false,
     });
     if (!confirmed) return;
@@ -46,9 +46,9 @@ if (inactiveBody) {
 
     if (button.dataset.act === 'activate') {
       const confirmed = await confirmDialog({
-        title: 'Aktifkan kembali layanan?',
-        message: `"${button.dataset.name}" akan tampil kembali di halaman booking pelanggan.`,
-        okLabel: 'Aktifkan',
+        title: 'Reactivate service?',
+        message: `"${button.dataset.name}" will be visible again on the customer booking page.`,
+        okLabel: 'Activate',
         danger: false,
       });
       if (!confirmed) return;
@@ -58,9 +58,9 @@ if (inactiveBody) {
 
     if (button.dataset.act === 'delete') {
       const confirmed = await confirmDialog({
-        title: 'Hapus layanan permanen?',
-        message: `"${button.dataset.name}" akan dihapus permanen dari database dan tidak dapat dikembalikan.`,
-        okLabel: 'Hapus permanen',
+        title: 'Permanently delete service?',
+        message: `"${button.dataset.name}" will be permanently deleted from the database and cannot be recovered.`,
+        okLabel: 'Delete Permanently',
         danger: true,
       });
       if (!confirmed) return;
@@ -83,13 +83,13 @@ serviceForm.addEventListener('submit', event => {
   const errorBox = document.getElementById('f-error');
   if (!name || !SERVICE_NAME_PATTERN.test(name)) {
     event.preventDefault();
-    errorBox.textContent = 'Nama layanan hanya boleh berisi huruf dan spasi (tanpa angka atau simbol).';
+    errorBox.textContent = 'Service name may only contain letters and spaces (no numbers or symbols).';
     errorBox.classList.remove('hidden');
     return;
   }
   if (!price || !Number.isInteger(duration) || duration < 15 || duration > 240) {
     event.preventDefault();
-    errorBox.textContent = 'Nama, harga, dan durasi layanan harus valid (15–240 menit).';
+    errorBox.textContent = 'Service name, price, and duration must be valid (15–240 minutes).';
     errorBox.classList.remove('hidden');
     return;
   }
@@ -97,7 +97,7 @@ serviceForm.addEventListener('submit', event => {
 });
 
 if (serviceForm.dataset.reopen === '1') {
-  document.getElementById('f-error').textContent = 'Periksa kembali data layanan sebelum disimpan.';
+  document.getElementById('f-error').textContent = 'Please check the service details before saving.';
   document.getElementById('f-error').classList.remove('hidden');
   openModal('update-modal');
 }
