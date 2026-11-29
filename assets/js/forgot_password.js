@@ -20,14 +20,14 @@ document.addEventListener('DOMContentLoaded', () => {
             payload.token = form.elements.token.value;
             payload.password = document.getElementById('new-password').value;
             if (payload.password !== document.getElementById('confirm-password').value) {
-                showMessage('Konfirmasi kata sandi tidak cocok.', false);
+                showMessage('Password confirmation does not match.', false);
                 return;
             }
         }
 
         button.disabled = true;
         button.classList.add('opacity-70', 'cursor-not-allowed');
-        button.querySelector('span').textContent = 'Memproses...';
+        button.querySelector('span').textContent = 'Processing...';
         try {
             const response = await fetch('../backend/auth/forgot_password.php', {
                 method: 'POST',
@@ -40,18 +40,18 @@ document.addEventListener('DOMContentLoaded', () => {
                 body: JSON.stringify(payload)
             });
             const result = await response.json();
-            if (!response.ok || !result.success) throw new Error(result.message || 'Permintaan gagal. Coba lagi.');
+            if (!response.ok || !result.success) throw new Error(result.message || 'Request failed. Please try again.');
             showMessage(result.message, true);
             if (result.redirect) {
                 form.reset();
                 window.setTimeout(() => { window.location.href = result.redirect; }, 1800);
             }
         } catch (error) {
-            showMessage(error.message || 'Tidak dapat terhubung ke server.', false);
+            showMessage(error.message || 'Unable to connect to the server.', false);
         } finally {
             button.disabled = false;
             button.classList.remove('opacity-70', 'cursor-not-allowed');
-            button.querySelector('span').textContent = mode === 'reset' ? 'Simpan Kata Sandi' : 'Kirim Tautan';
+            button.querySelector('span').textContent = mode === 'reset' ? 'Save Password' : 'Send Reset Link';
         }
     });
 
