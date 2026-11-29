@@ -6,7 +6,7 @@ $csrfToken = getCsrfToken();
 $requestMethod = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $query = trim((string) ($requestMethod === 'POST' ? ($_POST['q'] ?? '') : ($_GET['q'] ?? '')));
 $statusFilter = $requestMethod === 'POST' ? ($_POST['status'] ?? 'all') : ($_GET['status'] ?? 'all');
-if (!in_array($statusFilter, ['all', 'waiting', 'refunded', 'void'], true)) $statusFilter = 'all';
+if (!in_array($statusFilter, ['all', 'waiting', 'refunded'], true)) $statusFilter = 'all';
 $pageError = '';
 $flashMessage = $_SESSION['admin_flash'] ?? '';
 unset($_SESSION['admin_flash']);
@@ -37,8 +37,9 @@ try {
         COALESCE(SUM(i.total_payment) FILTER (WHERE p.payment_status = 'refunded'), 0) AS refunded_amount
         FROM reservation r
         JOIN invoice i ON i.reservation_id = r.reservation_id
-        LEFT JOIN payment p ON p.reservation_id = r.reservation_id
-        WHERE r.reservation_status = 'inactive'")->fetch(PDO::FETCH_ASSOC);
+        JOIN payment p ON p.reservation_id = r.reservation_id
+        WHERE r.reservation_status = 'inactive'
+          AND p.payment_status IN ('paid', 'refunded')")->fetch(PDO::FETCH_ASSOC);
     $stats = [
         'total' => (int) $statsRow['total'],
         'waiting' => (int) $statsRow['waiting'],
@@ -46,14 +47,12 @@ try {
     ];
     $allTotal = $stats['total'];
 
-    $where = ["r.reservation_status = 'inactive'"];
+    $where = ["r.reservation_status = 'inactive'", "p.payment_status IN ('paid', 'refunded')"];
     $params = [];
     if ($statusFilter === 'waiting') {
         $where[] = "p.payment_status = 'paid'";
     } elseif ($statusFilter === 'refunded') {
         $where[] = "p.payment_status = 'refunded'";
-    } elseif ($statusFilter === 'void') {
-        $where[] = "(p.payment_status IS NULL OR p.payment_status NOT IN ('paid', 'refunded'))";
     }
     if ($query !== '') {
         $where[] = "(
@@ -76,13 +75,12 @@ try {
     $stmt = $pdo->prepare("SELECT r.reservation_id, i.invoice_id, i.customer_name, i.phone_number,
             s.service_name, ads.additional_service_name, i.total_payment, i.created_at, p.payment_status,
             CASE WHEN p.payment_status = 'refunded' THEN 'refunded'
-                 WHEN p.payment_status = 'paid' THEN 'waiting'
-                 ELSE 'void' END AS state
+                 ELSE 'waiting' END AS state
         FROM reservation r
         JOIN invoice i ON i.reservation_id = r.reservation_id
         JOIN service s ON s.service_id = r.service_id
         LEFT JOIN additional_service ads ON ads.additional_service_id = r.additional_service_id
-        LEFT JOIN payment p ON p.reservation_id = r.reservation_id
+        JOIN payment p ON p.reservation_id = r.reservation_id
         WHERE " . implode(' AND ', $where) . ' ORDER BY i.created_at DESC');
     $stmt->execute($params);
     $refunds = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -107,8 +105,8 @@ if (($_GET['export'] ?? '') === 'csv') {
 }
 
 $escape = static fn($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
-$stateLabels = ['waiting' => 'Menunggu Refund', 'refunded' => 'Refund Selesai Dicatat', 'void' => 'Belum Ada Pembayaran'];
-$stateClasses = ['waiting' => 'bg-amber-100 text-amber-700', 'refunded' => 'bg-emerald-100 text-emerald-800', 'void' => 'bg-indigo-100 text-indigo-700'];
+$stateLabels = ['waiting' => 'Menunggu Refund', 'refunded' => 'Refund Selesai Dicatat'];
+$stateClasses = ['waiting' => 'bg-amber-100 text-amber-700', 'refunded' => 'bg-emerald-100 text-emerald-800'];
 $adminPageTitle = 'Refunds & Invoices | Pemon Admin';
 $adminPageScript = '../assets/js/refunds.js';
 ?>
@@ -153,7 +151,6 @@ $adminPageScript = '../assets/js/refunds.js';
           <option value="all" <?= $statusFilter === 'all' ? 'selected' : '' ?>>Semua Status</option>
           <option value="waiting" <?= $statusFilter === 'waiting' ? 'selected' : '' ?>>Menunggu Refund</option>
           <option value="refunded" <?= $statusFilter === 'refunded' ? 'selected' : '' ?>>Refund Selesai Dicatat</option>
-          <option value="void" <?= $statusFilter === 'void' ? 'selected' : '' ?>>Belum Ada Pembayaran</option>
         </select>
         <button type="submit" class="inline-flex items-center gap-2 bg-[#f8f8fd] rounded-xl px-4 py-2.5 text-sm font-semibold">Terapkan</button>
       </form>
