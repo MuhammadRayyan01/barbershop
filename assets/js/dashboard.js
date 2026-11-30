@@ -61,7 +61,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             timeZone: 'Asia/Jakarta'
 
-        }).format(dateObject);
+        }).format(dateObject) + ' WIB';
     }
 
     // Parse PostgreSQL timestamps without timezone as Jakarta time.
@@ -705,6 +705,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 const refundComplete = reservation.refund_status === 'completed' ||
                     reservation.payment_status === 'refunded';
+
+                if (reservation.customer_message) {
+                    const customerMessage = document.createElement('p');
+                    customerMessage.className = 'mt-3 rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600 whitespace-pre-wrap';
+                    customerMessage.textContent = 'Pesan Anda: ' + reservation.customer_message;
+                    details.appendChild(customerMessage);
+                }
 
                 if (adminCancelled && !refundComplete) {
                     const notice = document.createElement('p');

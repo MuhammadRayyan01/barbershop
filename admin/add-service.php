@@ -37,12 +37,17 @@ if ($requestMethod === 'POST') {
             !$serviceIsAvailable ||
             $additionalServiceData['additional_service_name'] === '' ||
             strlen($additionalServiceData['additional_service_name']) > 255 ||
+            !preg_match('/^[\p{L}]+(?:\s+[\p{L}]+)*$/u', $additionalServiceData['additional_service_name']) ||
             $additionalServiceData['additional_service_price'] === '' ||
             (float) $additionalServiceData['additional_service_price'] > 99999999.99
         ) {
-            $additionalServiceError = !$serviceIsAvailable
-                ? 'Pilih layanan utama yang aktif untuk layanan tambahan ini.'
-                : 'Periksa kembali nama dan harga layanan tambahan.';
+            if (!$serviceIsAvailable) {
+                $additionalServiceError = 'Pilih layanan utama yang aktif untuk layanan tambahan ini.';
+            } elseif ($additionalServiceData['additional_service_name'] === '' || !preg_match('/^[\p{L}]+(?:\s+[\p{L}]+)*$/u', $additionalServiceData['additional_service_name'])) {
+                $additionalServiceError = 'Nama layanan tambahan hanya boleh berisi huruf dan spasi (tanpa angka atau simbol).';
+            } else {
+                $additionalServiceError = 'Periksa kembali nama dan harga layanan tambahan.';
+            }
         } else {
             try {
                 $stmt = $pdo->prepare('INSERT INTO additional_service (service_id, additional_service_name, additional_service_price) VALUES (:service_id, :name, :price)');
@@ -69,7 +74,10 @@ if ($requestMethod === 'POST') {
         ];
 
         $durationMinutes = filter_var($formData['duration_minutes'], FILTER_VALIDATE_INT);
-        if ($formData['service_name'] === '' || strlen($formData['service_name']) > 255 || $formData['price'] === '' || (float) $formData['price'] > 99999999.99 || strlen($formData['description']) > 10000 || $durationMinutes === false || $durationMinutes < 15 || $durationMinutes > 240 || !in_array($formData['status'], ['active', 'inactive'], true)) {
+        $validServiceName = $formData['service_name'] !== '' && strlen($formData['service_name']) <= 255 && preg_match('/^[\p{L}]+(?:\s+[\p{L}]+)*$/u', $formData['service_name']) === 1;
+        if (!$validServiceName) {
+            $pageError = 'Nama layanan hanya boleh berisi huruf dan spasi (tanpa angka atau simbol).';
+        } elseif ($formData['price'] === '' || (float) $formData['price'] > 99999999.99 || strlen($formData['description']) > 10000 || $durationMinutes === false || $durationMinutes < 15 || $durationMinutes > 240 || !in_array($formData['status'], ['active', 'inactive'], true)) {
             $pageError = 'Periksa kembali nama, harga, deskripsi, durasi (15–240 menit), dan status layanan.';
         } else {
             try {
@@ -108,7 +116,7 @@ $adminPageScript = '../assets/js/admin-add-service.js';
       <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
       <input type="hidden" name="action" value="add_service">
       <div>
-        <div class="flex justify-between mb-2"><label for="f-name" class="text-sm font-semibold">Service Name</label><span class="text-[11px] text-slate-400">Wajib diisi</span></div>
+        <div class="flex justify-between mb-2"><label for="f-name" class="text-sm font-semibold">Service Name</label><span class="text-[11px] text-slate-400">Hanya huruf dan spasi</span></div>
         <div class="flex items-center gap-3 bg-[#f8f8fd] border border-slate-100 rounded-xl px-4 py-3 focus-within:ring-2 focus-within:ring-[#0d3b36]/40">
           <span class="material-symbols-outlined text-[20px] text-slate-500">content_cut</span>
           <input id="f-name" name="service_name" type="text" value="<?= $escape($formData['service_name']) ?>" placeholder="Contoh: Hair Spa" class="w-full bg-transparent outline-none text-sm">
@@ -174,8 +182,8 @@ $adminPageScript = '../assets/js/admin-add-service.js';
           <?php if ($activeServices === [] && $additionalServiceError === ''): ?><p class="mt-2 text-xs text-amber-700">Tambahkan layanan utama yang aktif terlebih dahulu.</p><?php endif; ?>
         </div>
         <div>
-          <label for="additional-service-name" class="mb-2 block text-sm font-semibold">Nama layanan tambahan</label>
-          <input id="additional-service-name" name="additional_service_name" type="text" maxlength="255" required value="<?= $escape($additionalServiceData['additional_service_name']) ?>" placeholder="Contoh: Hot Towel Add-on" class="w-full rounded-xl border border-slate-100 bg-[#f8f8fd] px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-[#0d3b36]/40">
+          <div class="mb-2 flex items-center justify-between"><label for="additional-service-name" class="text-sm font-semibold">Nama layanan tambahan</label><span class="text-[11px] text-slate-400">Hanya huruf dan spasi</span></div>
+          <input id="additional-service-name" name="additional_service_name" type="text" maxlength="255" required value="<?= $escape($additionalServiceData['additional_service_name']) ?>" placeholder="Contoh: Hot Towel" class="w-full rounded-xl border border-slate-100 bg-[#f8f8fd] px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-[#0d3b36]/40">
         </div>
         <div>
           <div class="mb-2 flex items-center justify-between"><label for="additional-service-price" class="text-sm font-semibold">Harga</label><span class="rounded bg-emerald-100 px-2 py-0.5 text-[11px] text-emerald-800">Rupiah (IDR)</span></div>

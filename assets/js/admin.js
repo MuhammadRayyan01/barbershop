@@ -5,6 +5,7 @@ const ADMIN_NAV = [
   { key: 'slots',       label: 'Time Slots',  icon: 'schedule',        href: 'time-slots.php' },
   { key: 'add-service', label: 'Add Service', icon: 'add_circle',      href: 'add-service.php' },
   { key: 'refunds',     label: 'Refunds',     icon: 'currency_exchange', href: 'refunds.php' },
+  { key: 'register',    label: 'Tambah Admin', icon: 'person_add',     href: 'register.php' },
 ];
 
 function rupiah(n) {
