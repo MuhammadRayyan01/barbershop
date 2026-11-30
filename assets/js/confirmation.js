@@ -118,6 +118,17 @@
             document.getElementById('confirm-total').textContent =
                 formatCurrency(data.total_payment);
 
+            const messageRow = document.getElementById('confirm-message-row');
+            const messageEl = document.getElementById('confirm-message');
+            if (messageRow && messageEl) {
+                if (data.customer_message) {
+                    messageEl.textContent = data.customer_message;
+                    messageRow.classList.remove('hidden');
+                } else {
+                    messageRow.classList.add('hidden');
+                }
+            }
+
             loading.classList.add('hidden');
             content.classList.remove('hidden');
 
