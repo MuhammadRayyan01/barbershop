@@ -6,7 +6,7 @@ $csrfToken = getCsrfToken();
 $requestMethod = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $query = trim((string) ($requestMethod === 'POST' ? ($_POST['q'] ?? '') : ($_GET['q'] ?? '')));
 $statusFilter = $requestMethod === 'POST' ? ($_POST['status'] ?? 'all') : ($_GET['status'] ?? 'all');
-if (!in_array($statusFilter, ['all', 'waiting', 'refunded', 'void'], true)) $statusFilter = 'all';
+if (!in_array($statusFilter, ['all', 'waiting', 'refunded'], true)) $statusFilter = 'all';
 $pageError = '';
 $flashMessage = $_SESSION['admin_flash'] ?? '';
 unset($_SESSION['admin_flash']);
@@ -37,8 +37,9 @@ try {
         COALESCE(SUM(i.total_payment) FILTER (WHERE p.payment_status = 'refunded'), 0) AS refunded_amount
         FROM reservation r
         JOIN invoice i ON i.reservation_id = r.reservation_id
-        LEFT JOIN payment p ON p.reservation_id = r.reservation_id
-        WHERE r.reservation_status = 'inactive'")->fetch(PDO::FETCH_ASSOC);
+        JOIN payment p ON p.reservation_id = r.reservation_id
+        WHERE r.reservation_status = 'inactive'
+          AND p.payment_status IN ('paid', 'refunded')")->fetch(PDO::FETCH_ASSOC);
     $stats = [
         'total' => (int) $statsRow['total'],
         'waiting' => (int) $statsRow['waiting'],
@@ -46,19 +47,18 @@ try {
     ];
     $allTotal = $stats['total'];
 
-    $where = ["r.reservation_status = 'inactive'"];
+    $where = ["r.reservation_status = 'inactive'", "p.payment_status IN ('paid', 'refunded')"];
     $params = [];
     if ($statusFilter === 'waiting') {
         $where[] = "p.payment_status = 'paid'";
     } elseif ($statusFilter === 'refunded') {
         $where[] = "p.payment_status = 'refunded'";
-    } elseif ($statusFilter === 'void') {
-        $where[] = "(p.payment_status IS NULL OR p.payment_status NOT IN ('paid', 'refunded'))";
     }
     if ($query !== '') {
         $where[] = "(
             to_tsvector('simple', COALESCE(i.customer_name, '')) @@ websearch_to_tsquery('simple', :customer_search)
             OR to_tsvector('simple', COALESCE(s.service_name, '') || ' ' || COALESCE(s.description, '')) @@ websearch_to_tsquery('simple', :service_search)
+            OR COALESCE(ads.additional_service_name, '') ILIKE :additional_search
             OR i.phone_number ILIKE :phone_query
             OR CAST(i.invoice_id AS text) = :invoice_id
             OR CAST(r.reservation_id AS text) = :reservation_id
@@ -66,20 +66,21 @@ try {
         $params += [
             'customer_search' => $query,
             'service_search' => $query,
+            'additional_search' => '%' . $query . '%',
             'phone_query' => '%' . $query . '%',
             'invoice_id' => $query,
             'reservation_id' => $query,
         ];
     }
     $stmt = $pdo->prepare("SELECT r.reservation_id, i.invoice_id, i.customer_name, i.phone_number,
-            s.service_name, i.total_payment, i.created_at, p.payment_status,
+            s.service_name, ads.additional_service_name, i.total_payment, i.created_at, p.payment_status,
             CASE WHEN p.payment_status = 'refunded' THEN 'refunded'
-                 WHEN p.payment_status = 'paid' THEN 'waiting'
-                 ELSE 'void' END AS state
+                 ELSE 'waiting' END AS state
         FROM reservation r
         JOIN invoice i ON i.reservation_id = r.reservation_id
         JOIN service s ON s.service_id = r.service_id
-        LEFT JOIN payment p ON p.reservation_id = r.reservation_id
+        LEFT JOIN additional_service ads ON ads.additional_service_id = r.additional_service_id
+        JOIN payment p ON p.reservation_id = r.reservation_id
         WHERE " . implode(' AND ', $where) . ' ORDER BY i.created_at DESC');
     $stmt->execute($params);
     $refunds = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -95,17 +96,17 @@ if (($_GET['export'] ?? '') === 'csv') {
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="refund-history.csv"');
     $output = fopen('php://output', 'wb');
-    fputcsv($output, ['Invoice ID', 'Reservation ID', 'Customer', 'Phone', 'Service', 'Total', 'Refund Status']);
+    fputcsv($output, ['Invoice ID', 'Reservation ID', 'Customer', 'Phone', 'Service', 'Additional service', 'Total', 'Refund Status']);
     foreach ($refunds as $refund) {
-        fputcsv($output, [$refund['invoice_id'], $refund['reservation_id'], $refund['customer_name'], $refund['phone_number'], $refund['service_name'], $refund['total_payment'], $refund['state']]);
+        fputcsv($output, [$refund['invoice_id'], $refund['reservation_id'], $refund['customer_name'], $refund['phone_number'], $refund['service_name'], $refund['additional_service_name'] ?? '', $refund['total_payment'], $refund['state']]);
     }
     fclose($output);
     exit;
 }
 
 $escape = static fn($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
-$stateLabels = ['waiting' => 'Menunggu Refund', 'refunded' => 'Refund Selesai Dicatat', 'void' => 'Belum Ada Pembayaran'];
-$stateClasses = ['waiting' => 'bg-amber-100 text-amber-700', 'refunded' => 'bg-emerald-100 text-emerald-800', 'void' => 'bg-indigo-100 text-indigo-700'];
+$stateLabels = ['waiting' => 'Menunggu Refund', 'refunded' => 'Refund Selesai Dicatat'];
+$stateClasses = ['waiting' => 'bg-amber-100 text-amber-700', 'refunded' => 'bg-emerald-100 text-emerald-800'];
 $adminPageTitle = 'Refunds & Invoices | Pemon Admin';
 $adminPageScript = '../assets/js/refunds.js';
 ?>
@@ -150,7 +151,6 @@ $adminPageScript = '../assets/js/refunds.js';
           <option value="all" <?= $statusFilter === 'all' ? 'selected' : '' ?>>Semua Status</option>
           <option value="waiting" <?= $statusFilter === 'waiting' ? 'selected' : '' ?>>Menunggu Refund</option>
           <option value="refunded" <?= $statusFilter === 'refunded' ? 'selected' : '' ?>>Refund Selesai Dicatat</option>
-          <option value="void" <?= $statusFilter === 'void' ? 'selected' : '' ?>>Belum Ada Pembayaran</option>
         </select>
         <button type="submit" class="inline-flex items-center gap-2 bg-[#f8f8fd] rounded-xl px-4 py-2.5 text-sm font-semibold">Terapkan</button>
       </form>
@@ -174,7 +174,7 @@ $adminPageScript = '../assets/js/refunds.js';
               <tr class="refund-row hover:bg-slate-50" data-id="<?= (int) $refund['reservation_id'] ?>" data-name="<?= $escape($refund['customer_name']) ?>" data-phone="<?= $escape($refund['phone_number']) ?>" data-service="<?= $escape($refund['service_name']) ?>" data-invoice="INV-<?= str_pad((string) $refund['invoice_id'], 6, '0', STR_PAD_LEFT) ?>" data-price="<?= $escape($refund['total_payment']) ?>" data-state="<?= $escape($stateLabels[$refund['state']]) ?>">
                 <td class="px-4 py-4 text-slate-500"><?= $index + 1 ?></td>
                 <td class="px-4 py-4"><p class="font-bold"><?= $escape($refund['customer_name']) ?></p><p class="text-xs text-slate-500"><?= $escape($refund['phone_number']) ?> <span class="ml-2">&bull; INV-<?= str_pad((string) $refund['invoice_id'], 6, '0', STR_PAD_LEFT) ?></span></p></td>
-                <td class="px-4 py-4"><p class="font-bold"><?= $escape($refund['service_name']) ?></p><p class="text-xs text-slate-500">Reservasi #<?= (int) $refund['reservation_id'] ?></p></td>
+                <td class="px-4 py-4"><p class="font-bold"><?= $escape($refund['service_name']) ?></p><?php if (!empty($refund['additional_service_name'])): ?><p class="text-xs text-slate-500">+ <?= $escape($refund['additional_service_name']) ?></p><?php endif; ?><p class="text-xs text-slate-500">Reservasi #<?= (int) $refund['reservation_id'] ?></p></td>
                 <td class="px-4 py-4 font-bold whitespace-nowrap">Rp <?= number_format((float) $refund['total_payment'], 0, ',', '.') ?></td>
                 <td class="px-4 py-4"><span class="inline-flex rounded-full px-3 py-1 text-[11px] font-semibold <?= $stateClasses[$refund['state']] ?>"><?= $escape($stateLabels[$refund['state']]) ?></span></td>
                 <td class="px-4 py-4 text-right">
