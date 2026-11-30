@@ -15,12 +15,12 @@ if (isset($_SESSION['user_id'])) {
 
 ?>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Sign In | Pemon Barbershop</title>
+    <title>Masuk | Pemon Barbershop</title>
 
     <script src="https://cdn.tailwindcss.com"></script>
 
@@ -54,11 +54,11 @@ if (isset($_SESSION['user_id'])) {
             </p>
 
             <h1 class="text-2xl font-extrabold text-slate-900 mb-2">
-                Sign In to Your Account
+                Masuk ke Akun
             </h1>
 
             <p class="text-sm text-slate-500">
-                Continue managing your grooming reservations and haircut schedule
+                Lanjutkan reservasi perawatan dan jadwal cukur Anda
             </p>
 
         </div>
@@ -71,7 +71,7 @@ if (isset($_SESSION['user_id'])) {
             <div>
 
                 <label for="login-identifier" class="block text-sm font-semibold text-slate-900 mb-2">
-                    Username or Email
+                    Username atau Email
                 </label>
 
                 <div class="relative flex items-center">
@@ -84,7 +84,7 @@ if (isset($_SESSION['user_id'])) {
                         type="text"
                         id="login-identifier"
                         name="login"
-                        placeholder="Enter your username or email"
+                        placeholder="Masukkan username atau email"
                         autocomplete="username"
                         required
                         class="w-full bg-[#f8f8fd] text-sm rounded-xl py-3.5 pl-11 pr-4 outline-none focus:ring-2 focus:ring-[#0d3b36]/20 transition-all text-slate-700 placeholder-slate-400"
@@ -99,7 +99,7 @@ if (isset($_SESSION['user_id'])) {
             <div>
 
                 <label for="login-password" class="block text-sm font-semibold text-slate-900 mb-2">
-                    Password
+                    Kata Sandi
                 </label>
 
                 <div class="relative flex items-center">
@@ -112,7 +112,7 @@ if (isset($_SESSION['user_id'])) {
                         type="password"
                         id="login-password"
                         name="password"
-                        placeholder="Enter your password"
+                        placeholder="Masukkan kata sandi"
                         autocomplete="current-password"
                         required
                         class="w-full bg-[#f8f8fd] text-sm rounded-xl py-3.5 pl-11 pr-11 outline-none focus:ring-2 focus:ring-[#0d3b36]/20 transition-all text-slate-700 placeholder-slate-400"
@@ -122,7 +122,7 @@ if (isset($_SESSION['user_id'])) {
                         type="button"
                         onclick="togglePassword('login-password', 'login-eye')"
                         class="absolute right-4 text-slate-400 hover:text-slate-600 focus:outline-none flex items-center"
-                        aria-label="Show password"
+                        aria-label="Tampilkan kata sandi"
                     >
 
                         <span id="login-eye" class="material-symbols-outlined text-[20px]">
@@ -158,7 +158,7 @@ if (isset($_SESSION['user_id'])) {
                     >
 
                     <span class="text-sm text-slate-600 group-hover:text-slate-900 transition-colors">
-                        Remember me
+                        Ingat saya
                     </span>
 
                 </label>
@@ -167,7 +167,7 @@ if (isset($_SESSION['user_id'])) {
                     href="forgot-password.php"
                     class="text-sm font-semibold text-slate-900 hover:text-[#0d3b36] transition-colors"
                 >
-                    Forgot Password?
+                    Lupa Password?
                 </a>
 
             </div>
@@ -180,7 +180,7 @@ if (isset($_SESSION['user_id'])) {
                 class="w-full bg-[#0d3b36] hover:bg-[#0a2e2a] text-white font-semibold rounded-xl py-3.5 mt-2 flex items-center justify-center gap-2 transition-all"
             >
 
-                <span id="login-button-text">Sign In</span>
+                <span id="login-button-text">Masuk</span>
 
                 <span class="material-symbols-outlined text-[18px]">
                     arrow_forward
@@ -196,13 +196,13 @@ if (isset($_SESSION['user_id'])) {
 
             <p class="text-sm text-slate-600">
 
-                Don't have an account?
+                Belum punya akun?
 
                 <a
                     href="register.php"
                     class="font-bold text-slate-900 hover:text-[#0d3b36]"
                 >
-                    Sign up now
+                    Daftar sekarang
                 </a>
 
             </p>
