@@ -10,7 +10,7 @@ require_once __DIR__ . '/../config/booking.php';
 header('Content-Type: application/json');
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
-    echo json_encode(['status' => 'error', 'message' => 'Method not allowed.']);
+    echo json_encode(['status' => 'error', 'message' => 'Metode tidak diizinkan.']);
     exit;
 }
 
@@ -23,13 +23,13 @@ $timezone = new DateTimeZone('Asia/Jakarta');
 $selectedDate = is_string($date) ? DateTimeImmutable::createFromFormat('!Y-m-d', $date, $timezone) : false;
 
 if (!is_string($submittedToken) || !is_string($sessionToken) || $sessionToken === '' || !hash_equals($sessionToken, $submittedToken)) {
-    echo json_encode(['status' => 'error', 'message' => 'Form session expired. Please reload the page and try again.']);
+    echo json_encode(['status' => 'error', 'message' => 'Sesi formulir berakhir. Muat ulang halaman lalu coba lagi.']);
     exit;
 } elseif (!$serviceId || !$slotId || !is_string($date) || !$selectedDate || $selectedDate->format('Y-m-d') !== $date) {
-    echo json_encode(['status' => 'error', 'message' => 'Please select an available service, date, and time.']);
+    echo json_encode(['status' => 'error', 'message' => 'Pilih layanan, tanggal, dan waktu yang tersedia.']);
     exit;
 } elseif ($selectedDate < new DateTimeImmutable('today', $timezone)) {
-    echo json_encode(['status' => 'error', 'message' => 'The selected date has already passed.']);
+    echo json_encode(['status' => 'error', 'message' => 'Tanggal yang dipilih sudah lewat.']);
     exit;
 }
 
@@ -46,9 +46,9 @@ try {
     $capacity = $slot ? getBookingHourCapacity($pdo, $date, $slot['start_time']) : null;
 
     if (!$serviceStmt->fetchColumn()) {
-        echo json_encode(['status' => 'error', 'message' => 'The selected service is no longer available.']);
+        echo json_encode(['status' => 'error', 'message' => 'Layanan yang dipilih sudah tidak tersedia.']);
     } elseif (!$slot || !isBookableHourlySlot($slot) || $slot['is_available'] !== 'available' || !$capacity || $capacity['available_count'] <= 0 || $slotStart <= new DateTimeImmutable('now', $timezone)) {
-        echo json_encode(['status' => 'error', 'message' => 'The selected time slot is no longer available. Please choose another time.']);
+        echo json_encode(['status' => 'error', 'message' => 'Slot yang dipilih tidak tersedia lagi. Pilih waktu lain.']);
     } else {
         // Save the draft in the session and tell the frontend to redirect.
         $_SESSION['booking_draft'] = [
@@ -60,5 +60,5 @@ try {
     }
 } catch (PDOException $e) {
     error_log('Booking draft validation error: ' . $e->getMessage());
-    echo json_encode(['status' => 'error', 'message' => 'Failed to validate your reservation selection. Please try again.']);
+    echo json_encode(['status' => 'error', 'message' => 'Pilihan reservasi gagal diperiksa. Coba lagi.']);
 }

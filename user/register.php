@@ -12,13 +12,13 @@ if (isset($_SESSION['user_id'])) {
 ?>
 
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Sign Up | Pemon Barbershop</title>
+    <title>Daftar | Pemon Barbershop</title>
 
     <script src="https://cdn.tailwindcss.com"></script>
 
@@ -50,11 +50,11 @@ if (isset($_SESSION['user_id'])) {
             </div>
 
             <h1 class="text-2xl font-extrabold text-slate-900 mb-2">
-                Create a New Account
+                Daftar Akun Baru
             </h1>
 
             <p class="text-sm text-slate-500">
-                Sign up for faster booking and easy schedule management
+                Buat akun untuk reservasi lebih cepat dan kelola jadwal cukur Anda
             </p>
 
         </div>
@@ -67,7 +67,7 @@ if (isset($_SESSION['user_id'])) {
             <div>
 
                 <label for="full_name" class="block text-sm font-semibold text-slate-900 mb-2">
-                    Full Name
+                    Nama Lengkap
                 </label>
 
                 <div class="relative flex items-center">
@@ -76,7 +76,7 @@ if (isset($_SESSION['user_id'])) {
                         type="text"
                         id="full_name"
                         name="full_name"
-                        placeholder="e.g. John Doe"
+                        placeholder="Misal: Raden Mas Danu"
                         autocomplete="name"
                         maxlength="150"
                         required
@@ -105,7 +105,7 @@ if (isset($_SESSION['user_id'])) {
                         type="text"
                         id="username"
                         name="username"
-                        placeholder="Enter a username"
+                        placeholder="Masukkan username"
                         autocomplete="username"
                         maxlength="50"
                         required
@@ -127,11 +127,11 @@ if (isset($_SESSION['user_id'])) {
                 <div class="flex justify-between items-end mb-2">
 
                     <label for="phone_number" class="block text-sm font-semibold text-slate-900">
-                        Phone Number (WhatsApp)
+                        Nomor Handphone (WhatsApp)
                     </label>
 
                     <span class="text-[11px] text-slate-400">
-                        For schedule confirmation
+                        Untuk konfirmasi jadwal
                     </span>
 
                 </div>
@@ -171,7 +171,7 @@ if (isset($_SESSION['user_id'])) {
                         type="email"
                         id="email"
                         name="email"
-                        placeholder="name@domain.com"
+                        placeholder="nama@domain.com"
                         autocomplete="email"
                         maxlength="254"
                         required
@@ -191,7 +191,7 @@ if (isset($_SESSION['user_id'])) {
             <div>
 
                 <label for="reg-password" class="block text-sm font-semibold text-slate-900 mb-2">
-                    Password
+                    Kata Sandi
                 </label>
 
                 <div class="relative flex items-center">
@@ -200,7 +200,7 @@ if (isset($_SESSION['user_id'])) {
                         type="password"
                         id="reg-password"
                         name="password"
-                        placeholder="Minimum 12 characters"
+                        placeholder="Minimal 12 karakter"
                         autocomplete="new-password"
                         maxlength="72"
                         required
@@ -228,7 +228,7 @@ if (isset($_SESSION['user_id'])) {
             <div>
 
                 <label for="reg-password-confirm" class="block text-sm font-semibold text-slate-900 mb-2">
-                    Confirm Password
+                    Konfirmasi Kata Sandi
                 </label>
 
                 <div class="relative flex items-center">
@@ -236,7 +236,7 @@ if (isset($_SESSION['user_id'])) {
                     <input
                         type="password"
                         id="reg-password-confirm"
-                        placeholder="Re-enter your password"
+                        placeholder="Ulangi kata sandi"
                         autocomplete="new-password"
                         maxlength="72"
                         required
@@ -274,7 +274,7 @@ if (isset($_SESSION['user_id'])) {
 
                 <p class="text-[11px] text-center text-slate-500 mb-4 px-2 leading-relaxed">
 
-                    By signing up, you agree to Pemon Barbershop's Terms of Service and Privacy Policy.
+                    Dengan mendaftar, Anda menyetujui Ketentuan Layanan dan Kebijakan Privasi Pemon Barbershop.
 
                 </p>
 
@@ -285,7 +285,7 @@ if (isset($_SESSION['user_id'])) {
                 >
 
                     <span id="register-button-text">
-                        Sign Up Now
+                        Daftar Sekarang
                     </span>
 
                     <span class="material-symbols-outlined text-[18px]">
@@ -304,13 +304,13 @@ if (isset($_SESSION['user_id'])) {
 
             <p class="text-sm text-slate-600">
 
-                Already have an account?
+                Sudah punya akun?
 
                 <a
                     href="login.php"
                     class="font-bold text-slate-900 hover:text-[#0d3b36]"
                 >
-                    Sign in here
+                    Masuk di sini
                 </a>
 
             </p>

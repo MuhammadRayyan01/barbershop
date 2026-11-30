@@ -13,9 +13,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
 requireValidCsrfToken();
 $data = readJsonResponse();
 $reservationId = filter_var($data['reservation_id'] ?? null, FILTER_VALIDATE_INT);
-$reason = trim((string) ($data['reason'] ?? 'Operational issue'));
+$reason = trim((string) ($data['reason'] ?? 'Kendala operasional'));
 if (!$reservationId || $reservationId < 1 || $reason === '') {
-    jsonResponse(422, ['success' => false, 'message' => 'Reservation and cancellation reason are required.']);
+    jsonResponse(422, ['success' => false, 'message' => 'Reservasi dan alasan pembatalan harus diisi.']);
 }
 $reason = substr($reason, 0, 500);
 $timezone = new DateTimeZone('Asia/Jakarta');
@@ -37,20 +37,20 @@ try {
 
     if (!$reservation) {
         $pdo->rollBack();
-        jsonResponse(404, ['success' => false, 'message' => 'Reservation or payment not found.']);
+        jsonResponse(404, ['success' => false, 'message' => 'Reservasi atau pembayaran tidak ditemukan.']);
     }
     if ($reservation['reservation_status'] !== 'active' || $reservation['payment_status'] !== 'paid') {
         $pdo->rollBack();
-        jsonResponse(409, ['success' => false, 'message' => 'Only active paid reservations can be submitted for manual refund.']);
+        jsonResponse(409, ['success' => false, 'message' => 'Hanya reservasi aktif yang sudah lunas dapat diajukan untuk refund manual.']);
     }
     $appointment = new DateTimeImmutable($reservation['slot_date'] . ' ' . $reservation['start_time'], $timezone);
     if ($appointment <= $now) {
         $pdo->rollBack();
-        jsonResponse(409, ['success' => false, 'message' => 'Manual refund from this workflow is only available for upcoming reservations.']);
+        jsonResponse(409, ['success' => false, 'message' => 'Refund manual dari alur kendala ini hanya tersedia untuk reservasi mendatang.']);
     }
     if ($reservation['refund_status'] !== 'not_requested') {
         $pdo->rollBack();
-        jsonResponse(409, ['success' => false, 'message' => 'A refund has already been requested or is in progress. Please check the Refunds page before trying again.']);
+        jsonResponse(409, ['success' => false, 'message' => 'Refund sudah pernah diajukan atau sedang diproses. Periksa halaman Refund sebelum mencoba lagi.']);
     }
 
     $refundKey = 'PEMON-ADMIN-MANUAL-' . $reservation['payment_id'] . '-' . bin2hex(random_bytes(8));
@@ -87,12 +87,12 @@ try {
     $pdo->commit();
     jsonResponse(200, [
         'success' => true,
-        'message' => 'Reservation cancelled and manual refund marked as pending. Transfer the funds, then mark it completed on the Refunds page.',
+        'message' => 'Reservasi dibatalkan dan refund manual dicatat sebagai menunggu. Transfer dana, lalu tandai selesai di halaman Refund.',
         'refund_status' => 'pending',
         'refund_method' => 'manual',
     ]);
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) $pdo->rollBack();
     error_log('Admin manual refund request error: ' . $e->getMessage());
-    jsonResponse(500, ['success' => false, 'message' => 'Cancellation or refund recording failed. Check server logs.']);
+    jsonResponse(500, ['success' => false, 'message' => 'Pembatalan atau pencatatan refund gagal. Periksa log server.']);
 }

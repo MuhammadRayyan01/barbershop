@@ -30,12 +30,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if(!fullName || !username || !phoneNumber || !email ||
             !password || !confirmPassword){
-                showMessage('Please fill in all fields.');
+                showMessage('please fill in all fields.')
                 return;
             }
 
             if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(username)) {
-                showMessage('Username cannot be an email address.');
+                showMessage('Username tidak boleh berupa alamat email.');
                 return;
             }
 
@@ -45,12 +45,12 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             if(password !== confirmPassword){
-                showMessage('Passwords do not match.');
+                showMessage('passwords do not match.');
                 return;
             }
 
             registerButton.disabled = true;
-            buttonText.textContent = 'Creating Account...';
+            buttonText.textContent = 'Creating Account....';
             messageBox.classList.add('hidden');
 
             try{
@@ -75,17 +75,17 @@ document.addEventListener('DOMContentLoaded', () => {
                     return;
                 }
 
-                showMessage('Registration successful! Redirecting...', true);
+                showMessage('Registration successful! Redirecting.....', true);
 
                 window.location.href = 'dashboard/index.php';
 
             }catch(error){
                 console.error('Registration error: ', error);
-                showMessage('Unable to connect to the server. Please try again.');
+                showMessage('Unable to connect to the server. please try again.');
 
             }finally{
                 registerButton.disabled = false;
-                buttonText.textContent = 'Sign Up Now';
+                buttonText.textContent = 'Dafter Sekarang';
             }
     });
 });
