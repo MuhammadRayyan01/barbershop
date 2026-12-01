@@ -294,7 +294,10 @@ try {
     // 3. Approved ngrok development host.
     // Production must configure APP_BASE_URL explicitly.
 
-    $appBaseUrl = trim(midtransEnv('APP_BASE_URL'));
+    $appBaseUrl = trim(midtransEnv('APP_URL'));
+    if ($appBaseUrl === '') {
+        $appBaseUrl = trim(midtransEnv('APP_BASE_URL'));
+    }
 
     if ($appBaseUrl !== '') {
 
