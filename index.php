@@ -139,8 +139,69 @@ $currentYear = (new DateTimeImmutable('now', new DateTimeZone(BOOKING_TIMEZONE))
 
     <section class="location section-muted" id="lokasi">
       <div class="landing-container location-panel">
-        <div><span class="section-kicker">Kunjungi studio</span><h2>Pemon Barbershop</h2><p>Studio Senopati, Jakarta Selatan</p><p class="section-description">Jam reservasi yang tersedia: <?= htmlspecialchars($openingTime, ENT_QUOTES, 'UTF-8') ?>–<?= htmlspecialchars($closingTime, ENT_QUOTES, 'UTF-8') ?> WIB. Pilih tanggal dan slot pada halaman booking untuk melihat jadwal yang dapat dipesan.</p></div>
-        <a class="button button-primary" href="<?= htmlspecialchars($bookingUrl, ENT_QUOTES, 'UTF-8') ?>">Reservasi sekarang <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
+        <div class="location-header">
+          <div>
+            <span class="section-kicker">Kunjungi studio</span>
+            <h2>Pemon Barbershop</h2>
+            <p class="location-subtitle">2 Lokasi Cabang · Kota Malang, Jawa Timur</p>
+            <p class="section-description">Jam reservasi yang tersedia: <?= htmlspecialchars($openingTime, ENT_QUOTES, 'UTF-8') ?>–<?= htmlspecialchars($closingTime, ENT_QUOTES, 'UTF-8') ?> WIB. Pilih cabang terdekat dan lihat petunjuk arah melalui Google Maps, lalu tentukan jadwal kunjunganmu di halaman booking.</p>
+          </div>
+          <a class="button button-primary" href="<?= htmlspecialchars($bookingUrl, ENT_QUOTES, 'UTF-8') ?>">Reservasi sekarang <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
+        </div>
+
+        <div class="location-grid">
+          <article class="location-card">
+            <div class="location-card-head">
+              <span class="location-badge"><span class="material-symbols-outlined" aria-hidden="true">location_on</span> Cabang 01</span>
+              <h3>PEMON4barbershop</h3>
+              <p class="location-address">Jl. MT. Haryono No.18, Dinoyo, Kec. Lowokwaru, Kota Malang, Jawa Timur 65145</p>
+            </div>
+            <div class="location-map-wrap">
+              <iframe
+                title="Peta lokasi PEMON4barbershop"
+                src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3951.5205957809662!2d112.6092709!3d-7.9450304!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x2e7883f718256fe9%3A0xb6b7389ce79357cf!2sPEMON4barbershop!5e0!3m2!1sid!2sid!4v1700000000000!5m2!1sid!2sid"
+                loading="lazy"
+                referrerpolicy="no-referrer-when-downgrade"
+                allowfullscreen></iframe>
+            </div>
+            <div class="location-card-actions">
+              <a class="button button-primary button-small" href="https://www.google.com/maps/dir/?api=1&amp;destination=-7.9450304,112.6118458" target="_blank" rel="noopener noreferrer">
+                <span class="material-symbols-outlined" aria-hidden="true">directions</span>
+                Petunjuk Arah
+              </a>
+              <a class="button button-light button-small" href="https://maps.app.goo.gl/vQhuVAUGBHwa1TG78" target="_blank" rel="noopener noreferrer">
+                <span class="material-symbols-outlined" aria-hidden="true">open_in_new</span>
+                Buka Google Maps
+              </a>
+            </div>
+          </article>
+
+          <article class="location-card">
+            <div class="location-card-head">
+              <span class="location-badge"><span class="material-symbols-outlined" aria-hidden="true">location_on</span> Cabang 02</span>
+              <h3>PEMON3Barbershop</h3>
+              <p class="location-address">Ruko, Jl. Bukit Cemara Tidar No.A-5A, Karangbesuki, Kec. Sukun, Kota Malang, Jawa Timur 65149</p>
+            </div>
+            <div class="location-map-wrap">
+              <iframe
+                title="Peta lokasi PEMON3Barbershop"
+                src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3951.42554296374!2d112.5890313!3d-7.9548997!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x2e78839e596266e1%3A0x531543f4111f7dca!2sPEMON3Barbershop!5e0!3m2!1sid!2sid!4v1700000000000!5m2!1sid!2sid"
+                loading="lazy"
+                referrerpolicy="no-referrer-when-downgrade"
+                allowfullscreen></iframe>
+            </div>
+            <div class="location-card-actions">
+              <a class="button button-primary button-small" href="https://www.google.com/maps/dir/?api=1&amp;destination=-7.9548997,112.5916062" target="_blank" rel="noopener noreferrer">
+                <span class="material-symbols-outlined" aria-hidden="true">directions</span>
+                Petunjuk Arah
+              </a>
+              <a class="button button-light button-small" href="https://maps.app.goo.gl/GWiAjJrE6QD5EZrFA" target="_blank" rel="noopener noreferrer">
+                <span class="material-symbols-outlined" aria-hidden="true">open_in_new</span>
+                Buka Google Maps
+              </a>
+            </div>
+          </article>
+        </div>
       </div>
     </section>
   </main>
