@@ -21,7 +21,6 @@ $headerBodyClass = $userBodyClass ?? 'min-h-screen bg-[#f4f7f5] p-4 text-[#0d3b3
 $dashboardUrl = $assetPrefix . 'user/dashboard/index.php';
 $scheduleUrl = $assetPrefix . 'user/dashboard/schedule.php';
 $reservationsUrl = $assetPrefix . 'user/dashboard/reservations.php';
-$aboutUrl = $assetPrefix . 'user/dashboard/aboutUs.html';
 $loginUrl = $assetPrefix . 'user/login.php';
 $logoutUrl = $assetPrefix . 'backend/auth/logout.php';
 $profileApiUrl = $assetPrefix . 'backend/api/profile.php';
@@ -58,7 +57,6 @@ $headerNavLink = static function (string $key, string $label, string $url) use (
     <nav class="order-last flex w-full items-center justify-center gap-4 border-t border-gray-200/70 pt-3 text-xs font-medium sm:order-none sm:w-auto sm:justify-start sm:border-0 sm:pt-0 sm:text-sm sm:gap-5" aria-label="Navigasi utama">
       <?= $headerNavLink('dashboard', 'Dashboard', $dashboardUrl) ?>
       <?= $headerNavLink('schedule', 'Jadwal', $scheduleUrl) ?>
-      <?= $headerNavLink('about', 'Tentang', $aboutUrl) ?>
       <?= $headerNavLink('reservations', 'Reservasi', $reservationsUrl) ?>
     </nav>
 

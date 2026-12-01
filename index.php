@@ -40,6 +40,7 @@ $currentYear = (new DateTimeImmutable('now', new DateTimeZone(BOOKING_TIMEZONE))
         <a href="#cara-reservasi">Cara Reservasi</a>
         <a href="#jadwal">Jadwal</a>
         <a href="#lokasi">Lokasi</a>
+        <a href="/user/dashboard/aboutUs.html">Tentang Kami</a>
       </nav>
       <div class="nav-actions">
         <a class="button button-primary button-small" href="<?= htmlspecialchars($accountUrl, ENT_QUOTES, 'UTF-8') ?>">
