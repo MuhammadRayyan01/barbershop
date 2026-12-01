@@ -1,11 +1,11 @@
 const ADMIN_NAV = [
-  { key: 'dashboard',   label: 'Dashboard',   icon: 'dashboard',       href: 'dashboard.php' },
-  { key: 'reservations', label: 'Reservations', icon: 'calendar_month', href: 'reservations.php' },
-  { key: 'services',    label: 'Services',    icon: 'content_cut',     href: 'services.php' },
-  { key: 'slots',       label: 'Time Slots',  icon: 'schedule',        href: 'time-slots.php' },
-  { key: 'add-service', label: 'Add Service', icon: 'add_circle',      href: 'add-service.php' },
-  { key: 'refunds',     label: 'Refunds',     icon: 'currency_exchange', href: 'refunds.php' },
-  { key: 'register',    label: 'Add Admin',   icon: 'person_add',      href: 'register.php' },
+  { key: 'dashboard',    label: 'Dashboard',         icon: 'dashboard',         href: 'dashboard.php' },
+  { key: 'reservations', label: 'Reservasi',         icon: 'calendar_month',    href: 'reservations.php' },
+  { key: 'services',     label: 'Layanan',           icon: 'content_cut',       href: 'services.php' },
+  { key: 'slots',        label: 'Slot Waktu',        icon: 'schedule',          href: 'time-slots.php' },
+  { key: 'add-service',  label: 'Tambah Layanan',    icon: 'add_circle',        href: 'add-service.php' },
+  { key: 'refunds',      label: 'Pengembalian Dana', icon: 'currency_exchange', href: 'refunds.php' },
+  { key: 'register',     label: 'Tambah Admin',      icon: 'person_add',        href: 'register.php' },
 ];
 
 function rupiah(n) {
@@ -48,7 +48,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') document.querySelectorAll('.modal.flex').forEach(m => closeModal(m.id));
 });
 
-function confirmDialog({ title, message, okLabel = 'Yes, Continue', danger = false }) {
+function confirmDialog({ title, message, okLabel = 'Ya, Lanjutkan', danger = false }) {
   return new Promise(resolve => {
     let box = document.getElementById('confirm-modal');
     if (!box) {
@@ -62,7 +62,7 @@ function confirmDialog({ title, message, okLabel = 'Yes, Continue', danger = fal
         <h3 class="text-lg font-bold text-slate-900">${esc(title)}</h3>
         <p class="text-sm text-slate-500 mt-2">${esc(message)}</p>
         <div class="flex justify-end gap-2 mt-6">
-          <button id="confirm-cancel" class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200">Cancel</button>
+          <button id="confirm-cancel" class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200">Batal</button>
           <button id="confirm-ok" class="px-4 py-2 rounded-xl text-sm font-semibold text-white ${danger ? 'bg-red-600 hover:bg-red-700' : 'bg-[#0d3b36] hover:bg-[#082724]'}">${esc(okLabel)}</button>
         </div>
       </div>`;
@@ -98,7 +98,7 @@ function initAdminShell(active, crumbs) {
       </div>
       <nav class="mt-6 flex flex-col gap-1">${nav}</nav>
       <a href="logout.php" class="mt-auto flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-red-600 hover:bg-red-50">
-        <span class="material-symbols-outlined text-[20px]">logout</span>Log Out
+        <span class="material-symbols-outlined text-[20px]">logout</span>Keluar
       </a>
     </aside>`;
 
@@ -121,18 +121,18 @@ function initAdminShell(active, crumbs) {
           <div class="w-9 h-9 rounded-full bg-[#0d3b36] text-white flex items-center justify-center font-bold">
             ${esc(adminName.charAt(0).toUpperCase())}
           </div>
-          <span class="text-sm font-semibold text-slate-700 hidden sm:block">Account</span>
+          <span class="text-sm font-semibold text-slate-700 hidden sm:block">Akun</span>
         </button>
 
         <div id="admin-account-menu" class="hidden absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-lg border border-slate-100 py-2 z-50 text-sm">
           <div class="px-4 py-3 border-b border-slate-100">
-            <p class="font-bold text-slate-900">Hello, ${esc(adminName)}</p>
+            <p class="font-bold text-slate-900">Halo, ${esc(adminName)}</p>
             <p class="text-xs text-slate-500 mt-1">Administrator</p>
           </div>
           <div class="py-1">
           </div>
           <div class="border-t border-slate-100 py-1">
-            <a href="logout.php" class="block px-4 py-2.5 text-red-600 hover:bg-red-50 font-medium">Log Out</a>
+            <a href="logout.php" class="block px-4 py-2.5 text-red-600 hover:bg-red-50 font-medium">Keluar</a>
           </div>
         </div>
       </div>

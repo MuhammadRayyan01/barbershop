@@ -74,7 +74,7 @@ if (filter_var($email, FILTER_VALIDATE_EMAIL) === false){
 }
 
 if (filter_var($username, FILTER_VALIDATE_EMAIL) !== false){
-    respond(422, ['success' => false, 'message' => 'Username cannot be an email address.']);
+    respond(422, ['success' => false, 'message' => 'Username tidak boleh berupa alamat email.']);
 }
 
 if (strlen($password) < 12 || strlen($password) > 72){

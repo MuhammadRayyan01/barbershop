@@ -151,7 +151,7 @@ try {
         ) {
             jsonResponse(422, [
                 'success' => false,
-                'message' => 'Full name may only contain letters and spaces.'
+                'message' => 'Nama lengkap hanya boleh berisi huruf dan spasi.'
             ]);
         }
 

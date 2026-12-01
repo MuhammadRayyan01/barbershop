@@ -349,7 +349,7 @@ function finalizeVerifiedMidtransPayment(
             ':service_price' => $hold['service_price'],
             ':additional_service_id' => $hold['additional_service_id'],
             ':additional_service_price' => $hold['additional_service_price'],
-            ':customer_message' => $hold['customer_message']
+            ':customer_message' => $hold['customer_message'] ?? null
         ]);
 
         $reservationId = (int) $reservationStmt->fetchColumn();

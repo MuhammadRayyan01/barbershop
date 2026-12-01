@@ -1,284 +1,214 @@
-<!DOCTYPE html><html lang="id"><head>
-<meta charset="utf-8">
-<meta content="width=device-width, initial-scale=1.0" name="viewport">
-<title>Pemon Barbershop - Reservasi Online</title>
-<!-- Google Font: Plus Jakarta Sans -->
-<link href="https://fonts.googleapis.com" rel="preconnect">
-<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect">
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
-<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
-<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
-<!-- Tailwind CSS CDN with Plugins -->
-<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-<!-- Tailwind Custom Configuration -->
-<script id="tailwind-config">
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
-          },
-          colors: {
-            forest: {
-              DEFAULT: '#063F35',
-              dark: '#042D26',
-              light: '#0A5548',
-            },
-            mint: {
-              DEFAULT: '#DCEFE8',
-              light: '#EEF7F4',
-              soft: '#C4E5DB',
-            },
-            canvas: '#F8FAF9',
-          }
-        }
-      }
-    }
-  </script>
-<!-- Custom Styles: Typography & Specific Resets -->
-<style data-purpose="base-styling">
-    body {
-      font-family: 'Plus Jakarta Sans', sans-serif;
-      background-color: #F8FAF9;
-      color: #1A2824;
-    }
-  </style>
-<meta content="web_standard" name="shell-type"></head>
-<body class="min-h-screen flex flex-col bg-canvas text-stone-800 antialiased selection:bg-mint selection:text-forest">
-<!-- BEGIN: MainHeader -->
-<!-- Top Navigation Bar following the top line in wireframe Screen 1 -->
-<header class="w-full bg-white border-b border-stone-200/80 sticky top-0 z-50">
-<div class="max-w-6xl mx-auto px-6 h-20 flex items-center justify-between" data-purpose="navbar-container">
-<!-- Brand Logo / Identity -->
-<a class="flex items-center gap-3 group" data-purpose="brand-logo" href="#">
-<div class="w-10 h-10 rounded-xl bg-forest flex items-center justify-center text-mint font-bold text-xl shadow-sm transition-transform group-hover:scale-105">
-          P
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#123f3a">
+  <meta name="description" content="Tentang Pemon Barbershop — studio grooming di Senopati, Jakarta Selatan dengan layanan presisi, peralatan higienis, dan sistem reservasi online yang transparan.">
+  <title>Tentang Kami | Pemon Barbershop</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/tailwind.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="nav-wrap">
+      <a class="brand" href="/" aria-label="Pemon Barbershop, beranda">
+        <span class="brand-mark">P</span>
+        <span class="brand-name">PEMON <small>BARBERSHOP</small></span>
+      </a>
+      <button class="menu-toggle" id="menu-toggle" type="button" aria-expanded="false" aria-controls="main-nav" aria-label="Buka navigasi">
+        <span class="material-symbols-outlined" aria-hidden="true">menu</span>
+      </button>
+      <nav class="main-nav" id="main-nav" aria-label="Navigasi utama">
+        <a href="/#layanan">Layanan</a>
+        <a href="/#cara-reservasi">Cara Reservasi</a>
+        <a href="/#jadwal">Jadwal</a>
+        <a href="/#lokasi">Lokasi</a>
+        <a href="/user/dashboard/aboutUs.html" aria-current="page" style="color:var(--green);font-weight:800">Tentang Kami</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="button button-primary button-small" id="nav-account-link" href="/user/login.php">Masuk</a>
+        <a class="button button-primary button-small nav-book" id="nav-booking-link" href="/user/login.php?next=booking">Reservasi</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="status-strip">
+      <div class="landing-container status-inner">
+        <span class="status-dot" aria-hidden="true"></span>
+        <strong>Studio Senopati, Jakarta Selatan</strong>
+        <span class="status-divider">·</span>
+        <span>Buka setiap hari 10:00–22:00 WIB</span>
+        <span class="status-note">Grooming terencana tanpa antre panjang</span>
+      </div>
+    </div>
+
+    <section class="hero">
+      <div class="landing-container hero-grid">
+        <div class="hero-copy">
+          <span class="eyebrow"><span class="material-symbols-outlined" aria-hidden="true">content_cut</span> Tentang Pemon Barbershop</span>
+          <h1>Grooming presisi. Pengalaman studio yang tenang dan terencana.</h1>
+          <p>Pemon Barbershop hadir untuk menghadirkan standar perawatan rambut pria yang rapi, higienis, dan tepat waktu. Kami memadukan keahlian barber berpengalaman dengan sistem reservasi online yang transparan agar setiap kunjungan terasa nyaman sejak sebelum kamu tiba.</p>
+          <div class="hero-actions">
+            <a class="button button-primary js-booking-link" href="/user/login.php?next=booking">Buat reservasi <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
+            <a class="button button-light" href="/user/dashboard/schedule.php">Lihat jadwal tersedia</a>
+          </div>
+          <div class="hero-points" aria-label="Informasi studio">
+            <div><strong>10:00–22:00</strong><span>Buka setiap hari (WIB)</span></div>
+            <div><strong>Steril &amp; Higienis</strong><span>Alat disterilkan tiap sesi</span></div>
+            <div><strong>Senopati, Jaksel</strong><span>Jl. Senopati No. 42</span></div>
+          </div>
         </div>
-<div class="flex flex-col">
-<span class="text-lg font-extrabold tracking-wider text-forest font-sans uppercase">PEMON</span>
-<span class="text-[10px] tracking-widest text-forest-light/80 uppercase font-semibold">Barbershop</span>
-</div>
-</a>
-<!-- Minimal Navigation Menu & Hamburger Toggle -->
-<nav aria-label="Navigasi Utama" class="flex items-center gap-8">
-<ul class="hidden md:flex items-center gap-8 text-sm font-medium text-stone-600">
-<li>
-<a class="text-forest font-semibold transition-colors" href="#">Beranda</a>
-</li>
-<li>
-<a class="hover:text-forest transition-colors" href="#">Layanan</a>
-</li>
-<li>
-<a class="hover:text-forest transition-colors" href="#">Tentang</a>
-</li>
-</ul>
-<!-- Action / Hamburger Menu Icon from Sketch -->
-<a class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-stone-200/80 text-sm font-medium text-forest hover:bg-secondary-container/40 transition-colors" href="#"><svg class="w-4 h-4 text-forest" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path></svg><span>Akun</span></a><button aria-label="Buka Menu" class="p-2.5 rounded-lg text-forest hover:bg-mint-light border border-transparent hover:border-mint transition-colors focus:outline-none focus:ring-2 focus:ring-forest" data-purpose="menu-toggle" type="button">
-<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-<path d="M4 6h16M4 12h16M4 18h16" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
-</svg>
-</button>
-</nav>
-</div>
-</header>
-<!-- END: MainHeader -->
-<!-- BEGIN: MainContent -->
-<!-- Structured strictly after Wireframe Screen 1: Centered canvas, 1 large hero card + 1 bottom rectangular action block -->
-<main class="flex-1 flex flex-col justify-center py-10 px-6 sm:px-8"><div class="flex flex-col w-full">
-<div class="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-12">
-<!-- Breadcrumb & Header -->
-<header class="mb-12 md:mb-16">
-<nav aria-label="Breadcrumb" class="mb-6 flex items-center gap-3">
-<ol class="flex items-center gap-2 text-label-sm font-label-sm text-stone-500">
-<li>
-<a class="hover:text-forest transition-colors" href="#">Beranda</a>
-</li>
-<li class="opacity-40">/</li>
-<li aria-current="page" class="text-forest font-semibold">Tentang Kami</li>
-</ol>
-<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold tracking-wider uppercase bg-mint text-forest">
-Tentang Kami
-</span>
-</nav>
-<div class="flex flex-col gap-4 max-w-3xl">
-<h1 class="text-display md:text-5xl font-extrabold text-forest tracking-tight leading-tight">
-Tentang Pemon Barbershop
-</h1>
-<p class="text-body-lg font-body-lg text-stone-600 leading-relaxed font-normal">
-Layanan pangkas rambut pria dengan komitmen ketepatan waktu, keahlian klasik, dan kenyamanan tanpa antrean.
-</p>
-</div>
-</header>
-<!-- Narrative & Values Section -->
-<section class="mb-16 md:mb-20">
-<!-- Filosofi Kami Card with vertical craftsmanship accent border -->
-<div class="bg-white rounded-2xl p-8 md:p-12 shadow-sm border border-stone-200/80 border-l-[6px] border-l-forest relative overflow-hidden mb-10">
-<div class="max-w-3xl">
-<div class="flex items-center gap-2 mb-3">
-<span class="material-symbols-outlined text-forest text-lg">workspace_premium</span>
-<span class="text-label-sm font-label-sm uppercase tracking-widest text-forest font-bold">
-Filosofi Kami
-</span>
-</div>
-<p class="text-headline-md md:text-2xl font-medium text-stone-800 leading-snug md:leading-relaxed">
-“Pemon Barbershop didirikan atas kesadaran bahwa waktu setiap pelanggan sangat berharga. Kami menghadirkan studio pangkas rambut dengan sistem slot reservasi terstruktur, memastikan Anda mendapatkan perhatian penuh dari barber kami tanpa perlu membuang waktu menunggu antrean panjang.”
-</p>
-</div>
-</div>
-<!-- Minimal Core Principles 3 Cards -->
-<div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-<div class="bg-white rounded-2xl p-7 shadow-sm border border-stone-200/80 flex flex-col justify-between hover:border-mint transition-all duration-300 group">
-<div>
-<div class="flex items-center justify-between mb-6">
-<div class="w-12 h-12 rounded-xl bg-mint text-forest flex items-center justify-center shadow-xs transition-transform group-hover:scale-105">
-<span class="material-symbols-outlined text-2xl">content_cut</span>
-</div>
-<span class="px-2.5 py-1 rounded-full bg-canvas text-[11px] font-bold tracking-wider text-forest border border-stone-200/60">01</span>
-</div>
-<h2 class="text-headline-sm font-headline-sm font-bold text-forest mb-2.5">Presisi &amp; Konsultasi</h2>
-<p class="text-body-md font-body-md text-stone-600 leading-relaxed">
-Setiap potongan disesuaikan dengan struktur wajah dan tekstur rambut Anda secara cermat.
-</p>
-</div>
-<div class="pt-6 mt-6 border-t border-stone-100 flex items-center justify-between">
-<span class="text-label-sm font-label-sm text-stone-400 font-medium uppercase tracking-wider">Standar Layanan</span>
-<span class="material-symbols-outlined text-stone-300 group-hover:text-forest text-sm transition-colors">arrow_forward</span>
-</div>
-</div>
-<div class="bg-white rounded-2xl p-7 shadow-sm border border-stone-200/80 flex flex-col justify-between hover:border-mint transition-all duration-300 group">
-<div>
-<div class="flex items-center justify-between mb-6">
-<div class="w-12 h-12 rounded-xl bg-mint text-forest flex items-center justify-center shadow-xs transition-transform group-hover:scale-105">
-<span class="material-symbols-outlined text-2xl">sanitizer</span>
-</div>
-<span class="px-2.5 py-1 rounded-full bg-canvas text-[11px] font-bold tracking-wider text-forest border border-stone-200/60">02</span>
-</div>
-<h2 class="text-headline-sm font-headline-sm font-bold text-forest mb-2.5">Peralatan Higienis</h2>
-<p class="text-body-md font-body-md text-stone-600 leading-relaxed">
-Pisau lipat dan gunting selalu disterilisasi menyeluruh sebelum dan sesudah penggunaan.
-</p>
-</div>
-<div class="pt-6 mt-6 border-t border-stone-100 flex items-center justify-between">
-<span class="text-label-sm font-label-sm text-stone-400 font-medium uppercase tracking-wider">Sanitasi Ketat</span>
-<span class="material-symbols-outlined text-stone-300 group-hover:text-forest text-sm transition-colors">arrow_forward</span>
-</div>
-</div>
-<div class="bg-white rounded-2xl p-7 shadow-sm border border-stone-200/80 flex flex-col justify-between hover:border-mint transition-all duration-300 group">
-<div>
-<div class="flex items-center justify-between mb-6">
-<div class="w-12 h-12 rounded-xl bg-mint text-forest flex items-center justify-center shadow-xs transition-transform group-hover:scale-105">
-<span class="material-symbols-outlined text-2xl">schedule</span>
-</div>
-<span class="px-2.5 py-1 rounded-full bg-canvas text-[11px] font-bold tracking-wider text-forest border border-stone-200/60">03</span>
-</div>
-<h2 class="text-headline-sm font-headline-sm font-bold text-forest mb-2.5">Tepat Waktu</h2>
-<p class="text-body-md font-body-md text-stone-600 leading-relaxed">
-1 kursi eksklusif untuk 1 pelanggan pada setiap slot yang telah Anda pilih.
-</p>
-</div>
-<div class="pt-6 mt-6 border-t border-stone-100 flex items-center justify-between">
-<span class="text-label-sm font-label-sm text-stone-400 font-medium uppercase tracking-wider">Komitmen Waktu</span>
-<span class="material-symbols-outlined text-stone-300 group-hover:text-forest text-sm transition-colors">arrow_forward</span>
-</div>
-</div>
-</div>
-</section>
-<!-- Studio Information & Operation Details -->
-<section class="mb-16 md:mb-20">
-<div class="bg-white rounded-2xl p-8 md:p-10 shadow-sm border border-stone-200/80">
-<div class="mb-8 flex items-center justify-between border-b border-stone-100 pb-5">
-<div>
-<span class="text-label-sm font-label-sm uppercase tracking-widest text-stone-500 mb-1 block font-semibold">
-Detail Lokasi
-</span>
-<h2 class="text-headline-lg font-headline-lg font-bold text-forest">Informasi Studio &amp; Reservasi</h2>
-</div>
-<div class="hidden sm:flex items-center gap-2 text-stone-400 text-xs">
-<span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span>
-<span>Buka Hari Ini</span>
-</div>
-</div>
-<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 md:gap-8 divide-y md:divide-y-0 lg:divide-x divide-stone-100">
-<div class="flex flex-col pt-4 md:pt-0 lg:pr-6">
-<div class="flex items-center gap-2 text-forest mb-2">
-<span class="material-symbols-outlined text-lg">location_on</span>
-<span class="text-label-md font-label-md font-bold text-forest">Alamat Studio</span>
-</div>
-<p class="text-body-md font-body-md text-stone-700 font-medium leading-relaxed">
-Jl. Senopati Raya No. 42B,<br>
-Kebayoran Baru, Jakarta Selatan
-</p>
-</div>
-<div class="flex flex-col pt-4 md:pt-0 lg:px-6">
-<div class="flex items-center gap-2 text-forest mb-2">
-<span class="material-symbols-outlined text-lg">nest_clock_farsight_analog</span>
-<span class="text-label-md font-label-md font-bold text-forest">Jam Operasional</span>
-</div>
-<p class="text-body-md font-body-md text-stone-700 font-medium leading-relaxed">
-Setiap Hari<br>
-<span class="text-forest font-semibold">10:00 – 21:00 WIB</span>
-</p>
-</div>
-<div class="flex flex-col pt-4 md:pt-0 lg:px-6">
-<div class="flex items-center gap-2 text-forest mb-2">
-<span class="material-symbols-outlined text-lg">event_available</span>
-<span class="text-label-md font-label-md font-bold text-forest">Sistem Reservasi</span>
-</div>
-<p class="text-body-md font-body-md text-stone-700 font-medium leading-relaxed">
-Online Booking<br>
-<span class="text-body-sm font-body-sm text-stone-500">Minimal 1 jam sebelum sesi</span>
-</p>
-</div>
-<div class="flex flex-col pt-4 md:pt-0 lg:pl-6">
-<div class="flex items-center gap-2 text-forest mb-2">
-<span class="material-symbols-outlined text-lg">support_agent</span>
-<span class="text-label-md font-label-md font-bold text-forest">Kontak Langsung</span>
-</div>
-<p class="text-body-md font-body-md text-stone-700 font-medium leading-relaxed">
-WhatsApp Concierge<br>
-<a class="text-forest font-bold underline hover:text-stone-600 transition-colors inline-flex items-center gap-1 mt-0.5" href="https://wa.me/6281288994220" rel="noopener noreferrer" target="_blank">
-+62 812-8899-4220
-</a>
-</p>
-</div>
-</div>
-</div>
-</section>
-<!-- Call to Action Block -->
-<section class="w-full">
-<div class="bg-forest text-white rounded-2xl p-8 md:p-12 shadow-md flex flex-col md:flex-row items-start md:items-center justify-between gap-6 border border-emerald-900/30">
-<div class="max-w-xl">
-<div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-forest-light text-mint text-xs font-semibold uppercase tracking-wider mb-3">
-<span class="w-1.5 h-1.5 rounded-full bg-mint"></span> Reservasi Eksklusif
-</div>
-<h2 class="text-headline-lg md:text-3xl font-bold text-white mb-2 leading-tight tracking-tight">
-Ingin Merapikan Rambut Tanpa Antre?
-</h2>
-<p class="text-body-md font-body-md text-mint/90 leading-relaxed">
-Tentukan barber favorit dan jam yang sesuai dengan agenda harian Anda secara langsung.
-</p>
-</div>
-<a class="inline-flex items-center justify-center gap-2 h-[52px] px-8 rounded-xl bg-white text-forest font-bold text-label-lg hover:bg-mint transition-colors shadow-sm shrink-0" href="#">
-<span>Pesan Jadwal Sekarang</span>
-<span class="material-symbols-outlined text-lg">arrow_forward</span>
-</a>
-</div>
-</section>
-</div>
-</div></main>
-<!-- END: MainContent -->
-<!-- BEGIN: MinimalFooter -->
-<!-- Minimal clean footer matching strict wireframe simplicity -->
-<footer class="w-full py-6 text-center text-xs text-stone-400 border-t border-stone-200/60 bg-white">
-<div class="max-w-4xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-3">
-<p>© 2025 Pemon Barbershop. All rights reserved.</p>
-<div class="flex items-center gap-6">
-<span class="hover:text-stone-600 cursor-pointer">Syarat &amp; Ketentuan</span>
-<span class="hover:text-stone-600 cursor-pointer">Bantuan</span>
-</div>
-</div>
-</footer>
-<!-- END: MinimalFooter -->
+        <div class="hero-visual">
+          <img src="https://lh3.googleusercontent.com/aida-public/AB6AXuB8Tf3Mg_yjXNRefjUlalyweYUYwunyj57MO9xO5fjieg6Rf3kt0cCpMDM5a0Ym9-3UOQeUcAoMbyABUD9HfTCWArme0eFAT_E1cIJw1lH5_nMJxsmWuLDcIci6IxOwCAh0lRaQqhisCt8DIHCr7axY9PsJfakFmEpf_CQ5YdJfIi0GnFVc5y-YqlpbhPHuFcepBLUpDubaCv6cxpZnORHpbVILnZ_gPBrOSz2NUms" alt="Suasana ruang grooming Pemon Barbershop" fetchpriority="high">
+          <div class="visual-caption">
+            <span>PEMON BARBERSHOP</span>
+            <strong>Ruang tenang untuk potongan rapi dan perawatan menyeluruh.</strong>
+          </div>
+          <div class="visual-badge">
+            <span class="material-symbols-outlined" aria-hidden="true">verified</span>
+            <span>Standar studio artisanal</span>
+          </div>
+        </div>
+      </div>
+    </section>
 
+    <section class="benefits section-muted" id="standar-kami">
+      <div class="landing-container">
+        <div class="section-heading heading-row">
+          <div>
+            <span class="section-kicker">Nilai &amp; standar kami</span>
+            <h2>Mengapa pelanggan mempercayai Pemon</h2>
+          </div>
+          <p>Setiap detail kunjungan dirancang untuk menjaga hasil potongan yang konsisten, kebersihan studio, serta ketepatan waktu layanan.</p>
+        </div>
+        <div class="benefit-grid">
+          <article class="benefit-card">
+            <span class="material-symbols-outlined" aria-hidden="true">content_cut</span>
+            <h3>Master Barber Berpengalaman</h3>
+            <p>Barber kami memulai setiap sesi dengan konsultasi singkat mengenai bentuk wajah, arah tumbuh rambut, dan preferensi gayamu.</p>
+          </article>
+          <article class="benefit-card">
+            <span class="material-symbols-outlined" aria-hidden="true">clean_hands</span>
+            <h3>Peralatan Steril &amp; Higienis</h3>
+            <p>Gunting, clipper, sisir, dan perlengkapan perawatan dibersihkan serta disterilkan di setiap pergantian pelanggan demi kenyamanan maksimal.</p>
+          </article>
+          <article class="benefit-card">
+            <span class="material-symbols-outlined" aria-hidden="true">schedule</span>
+            <h3>Tepat Waktu &amp; Bebas Antre</h3>
+            <p>Kapasitas slot diatur langsung sesuai jumlah barber yang bertugas setiap jamnya, sehingga waktu kunjunganmu tetap terjaga.</p>
+          </article>
+        </div>
+      </div>
+    </section>
 
-</body></html>
+    <section class="steps section" id="pendekatan-kami">
+      <div class="landing-container steps-layout">
+        <div>
+          <span class="section-kicker">Pendekatan studio</span>
+          <h2>Perawatan yang dimulai dari kejelasan</h2>
+          <p class="section-description">Kami percaya pengalaman barbershop yang baik tidak hanya soal hasil akhir di kursi cukur, tetapi juga kemudahan memilih layanan, memahami durasi, dan mengatur jadwal tanpa repot.</p>
+        </div>
+        <ol class="step-list">
+          <li>
+            <span>01</span>
+            <div>
+              <h3>Konsultasi &amp; catatan khusus</h3>
+              <p>Kamu dapat menuliskan preferensi potongan atau catatan khusus untuk barber langsung saat membuat reservasi online.</p>
+            </div>
+          </li>
+          <li>
+            <span>02</span>
+            <div>
+              <h3>Harga &amp; durasi transparan</h3>
+              <p>Seluruh layanan utama maupun layanan tambahan menampilkan tarif Rupiah dan estimasi durasi menit secara terbuka sebelum pembayaran.</p>
+            </div>
+          </li>
+          <li>
+            <span>03</span>
+            <div>
+              <h3>Pengelolaan jadwal yang mudah</h3>
+              <p>Pantau reservasi mendatang, unduh nota digital, dan hubungi tim studio kami kapan saja melalui WhatsApp jika membutuhkan bantuan.</p>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="location section-muted" id="lokasi">
+      <div class="landing-container location-panel">
+        <div>
+          <span class="section-kicker">Kunjungi studio</span>
+          <h2>Pemon Barbershop · Senopati</h2>
+          <p>Jl. Senopati No. 42, Kebayoran Baru, Jakarta Selatan</p>
+          <p class="section-description">Buka setiap hari pukul 10:00–22:00 WIB. Pesan slot secara online terlebih dahulu untuk memastikan barber pilihanmu tersedia saat tiba di studio.</p>
+        </div>
+        <a class="button button-primary js-booking-link" href="/user/login.php?next=booking">Reservasi sekarang <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
+      </div>
+    </section>
+  </main>
+
+  <a class="whatsapp-float" style="position:fixed;right:20px;bottom:20px;z-index:50;display:inline-flex;align-items:center;gap:8px;padding:12px 20px;border-radius:9999px;background:#25D366;color:#fff;font-size:14px;font-weight:700;box-shadow:0 10px 25px rgba(0,0,0,.18)" href="https://wa.me/6282313128282" target="_blank" rel="noopener noreferrer" aria-label="Chat Pemon Barbershop di WhatsApp"><span aria-hidden="true">✆</span><span>WhatsApp</span></a>
+
+  <footer class="site-footer">
+    <div class="landing-container footer-inner">
+      <a class="brand" href="/" aria-label="Pemon Barbershop">
+        <span class="brand-mark">P</span>
+        <span class="brand-name">PEMON <small>BARBERSHOP</small></span>
+      </a>
+      <p>&copy; <span id="footer-year">2026</span> Pemon Barbershop. Waktu operasional menggunakan WIB.</p>
+      <a id="footer-account-link" href="/user/login.php">Masuk ke akun</a>
+    </div>
+  </footer>
+
+  <script>
+    (() => {
+      const yearEl = document.getElementById('footer-year');
+      if (yearEl) yearEl.textContent = String(new Date().getFullYear());
+
+      const toggle = document.getElementById('menu-toggle');
+      const nav = document.getElementById('main-nav');
+      if (toggle && nav) {
+        toggle.addEventListener('click', () => {
+          const open = nav.classList.toggle('is-open');
+          toggle.setAttribute('aria-expanded', String(open));
+        });
+        nav.querySelectorAll('a').forEach(link => {
+          link.addEventListener('click', () => {
+            nav.classList.remove('is-open');
+            toggle.setAttribute('aria-expanded', 'false');
+          });
+        });
+      }
+
+      fetch('/backend/auth/me.php', {
+        headers: { Accept: 'application/json' },
+        credentials: 'same-origin',
+        cache: 'no-store'
+      })
+        .then(res => (res.ok ? res.json() : null))
+        .then(result => {
+          if (!result || !result.success || !result.data) return;
+          const accountLink = document.getElementById('nav-account-link');
+          const footerAccountLink = document.getElementById('footer-account-link');
+          if (accountLink) {
+            accountLink.href = '/user/dashboard/index.php';
+            accountLink.textContent = 'Dashboard';
+          }
+          if (footerAccountLink) {
+            footerAccountLink.href = '/user/dashboard/index.php';
+            footerAccountLink.textContent = 'Dashboard pelanggan';
+          }
+          document.querySelectorAll('.js-booking-link, #nav-booking-link').forEach(link => {
+            link.href = '/user/booking/booking.php';
+          });
+        })
+        .catch(() => {});
+    })();
+  </script>
+</body>
+</html>

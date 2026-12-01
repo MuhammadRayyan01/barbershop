@@ -3,7 +3,7 @@ $pageTitle = htmlspecialchars($adminPageTitle ?? 'Admin Portal', ENT_QUOTES, 'UT
 $adminName = htmlspecialchars($_SESSION['admin_name'] ?? 'Admin', ENT_QUOTES, 'UTF-8');
 ?>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">

@@ -24,7 +24,7 @@ try {
     if ($action === 'request') {
         $email = strtolower(trim(is_string($input['email'] ?? null) ? $input['email'] : ''));
         if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 254) {
-            jsonResponse(422, ['success' => false, 'message' => 'Please enter a valid email address.']);
+            jsonResponse(422, ['success' => false, 'message' => 'Masukkan alamat email yang valid.']);
         }
 
         $stmt = $pdo->prepare('SELECT user_id, email FROM users WHERE lower(email) = :email LIMIT 1');
@@ -49,28 +49,28 @@ try {
             }
             if ($baseUrl === '' || filter_var($baseUrl, FILTER_VALIDATE_URL) === false || !in_array((string) parse_url($baseUrl, PHP_URL_SCHEME), ['http', 'https'], true)) {
                 $pdo->prepare('DELETE FROM password_reset_tokens WHERE user_id = :user_id')->execute(['user_id' => $user['user_id']]);
-                jsonResponse(500, ['success' => false, 'message' => 'Unable to generate reset link. Please check the application base URL configuration.']);
+                jsonResponse(500, ['success' => false, 'message' => 'Tautan reset belum dapat dibuat. Periksa konfigurasi alamat aplikasi.']);
             }
             $resetUrl = $baseUrl . '/user/forgot-password.php?token=' . rawurlencode($token);
-            $subject = 'Reset your Pemon Barbershop password';
-            $message = "We received a request to reset your password. Open the following link within one hour:\n\n{$resetUrl}\n\nIf you did not request this, you can safely ignore this email.";
+            $subject = 'Atur ulang kata sandi Pemon Barbershop';
+            $message = "Kami menerima permintaan untuk mengatur ulang kata sandi Anda. Buka tautan berikut dalam satu jam:\n\n{$resetUrl}\n\nJika Anda tidak meminta ini, abaikan email ini.";
             if (!sendApplicationEmail((string) $user['email'], $subject, $message)) {
                 $pdo->prepare('DELETE FROM password_reset_tokens WHERE user_id = :user_id')->execute(['user_id' => $user['user_id']]);
                 error_log('Password reset email could not be sent for user ' . (int) $user['user_id']);
-                jsonResponse(503, ['success' => false, 'message' => 'Unable to send email. Please check the SMTP configuration and try again.']);
+                jsonResponse(503, ['success' => false, 'message' => 'Email belum dapat dikirim. Periksa konfigurasi SMTP lalu coba lagi.']);
             }
         }
-        jsonResponse(200, ['success' => true, 'message' => 'If your email is registered, a password reset link has been sent. Please check your inbox.']);
+        jsonResponse(200, ['success' => true, 'message' => 'Jika email terdaftar, tautan pengaturan ulang akan dikirim. Periksa kotak masuk Anda.']);
     }
 
     if ($action === 'reset') {
         $token = is_string($input['token'] ?? null) ? $input['token'] : '';
         $password = is_string($input['password'] ?? null) ? $input['password'] : '';
         if (!preg_match('/^[a-f0-9]{64}$/', $token)) {
-            jsonResponse(422, ['success' => false, 'message' => 'This reset link is invalid or has expired.']);
+            jsonResponse(422, ['success' => false, 'message' => 'Tautan pengaturan ulang tidak valid atau sudah kedaluwarsa.']);
         }
         if (strlen($password) < 12 || strlen($password) > 72) {
-            jsonResponse(422, ['success' => false, 'message' => 'Password must be between 12 and 72 characters.']);
+            jsonResponse(422, ['success' => false, 'message' => 'Kata sandi harus terdiri dari 12 sampai 72 karakter.']);
         }
         $pdo->beginTransaction();
         $find = $pdo->prepare('SELECT reset_id, user_id FROM password_reset_tokens WHERE token_hash = :token_hash AND expires_at > CURRENT_TIMESTAMP FOR UPDATE');
@@ -78,14 +78,14 @@ try {
         $record = $find->fetch(PDO::FETCH_ASSOC);
         if (!$record) {
             $pdo->rollBack();
-            jsonResponse(422, ['success' => false, 'message' => 'This reset link is invalid or has expired.']);
+            jsonResponse(422, ['success' => false, 'message' => 'Tautan pengaturan ulang tidak valid atau sudah kedaluwarsa.']);
         }
         $update = $pdo->prepare('UPDATE users SET password_hash = :password_hash, updated_at = CURRENT_TIMESTAMP WHERE user_id = :user_id');
         $update->execute(['password_hash' => password_hash($password, PASSWORD_DEFAULT), 'user_id' => $record['user_id']]);
         $remove = $pdo->prepare('DELETE FROM password_reset_tokens WHERE user_id = :user_id');
         $remove->execute(['user_id' => $record['user_id']]);
         $pdo->commit();
-        jsonResponse(200, ['success' => true, 'message' => 'Password updated successfully. Please sign in with your new password.', 'redirect' => 'login.php']);
+        jsonResponse(200, ['success' => true, 'message' => 'Kata sandi berhasil diperbarui. Silakan masuk dengan kata sandi baru.', 'redirect' => 'login.php']);
     }
 
     jsonResponse(400, ['success' => false, 'message' => 'Invalid action.']);
@@ -95,8 +95,8 @@ try {
     if ($error instanceof PDOException && $error->getCode() === '42P01' && str_contains($error->getMessage(), 'password_reset_tokens')) {
         jsonResponse(503, [
             'success' => false,
-            'message' => 'Password reset is not ready yet. The administrator needs to apply the database migration first.'
+            'message' => 'Fitur reset kata sandi belum siap. Administrator perlu menerapkan migrasi database terlebih dahulu.'
         ]);
     }
-    jsonResponse(500, ['success' => false, 'message' => 'Unable to process your request right now.']);
+    jsonResponse(500, ['success' => false, 'message' => 'Permintaan tidak dapat diproses saat ini.']);
 }

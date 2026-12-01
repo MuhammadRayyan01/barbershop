@@ -23,21 +23,21 @@ if ($requestMethod === 'POST') {
     $action = $_POST['action'] ?? '';
     try {
         if (!$reservationId || $reservationId < 1 || $action !== 'mark_paid') {
-            throw new InvalidArgumentException('Invalid reservation action.');
+            throw new InvalidArgumentException('Aksi reservasi tidak valid.');
         }
         $pdo->beginTransaction();
         $stmt = $pdo->prepare('SELECT reservation_status FROM reservation WHERE reservation_id = :id FOR UPDATE');
         $stmt->execute(['id' => $reservationId]);
         $status = $stmt->fetchColumn();
-        if ($status !== 'active') throw new InvalidArgumentException('Active reservation not found.');
+        if ($status !== 'active') throw new InvalidArgumentException('Reservasi aktif tidak ditemukan.');
 
         $stmt = $pdo->prepare('SELECT total_payment FROM invoice WHERE reservation_id = :id');
         $stmt->execute(['id' => $reservationId]);
         $amount = $stmt->fetchColumn();
-        if ($amount === false) throw new InvalidArgumentException('Reservation invoice not found.');
+        if ($amount === false) throw new InvalidArgumentException('Invoice reservasi tidak ditemukan.');
         $stmt = $pdo->prepare("INSERT INTO payment (reservation_id, payment_type, payment_status, amount) VALUES (:id, 'cash', 'paid', :amount) ON CONFLICT (reservation_id) DO UPDATE SET payment_type = 'cash', payment_status = 'paid', amount = EXCLUDED.amount, updated_at = CURRENT_TIMESTAMP");
         $stmt->execute(['id' => $reservationId, 'amount' => $amount]);
-        $_SESSION['admin_flash'] = 'Cash payment recorded.';
+        $_SESSION['admin_flash'] = 'Pembayaran tunai dicatat.';
         $pdo->commit();
         header('Location: dashboard.php?' . http_build_query(['date' => $date, 'q' => $query]));
         exit;
@@ -47,7 +47,7 @@ if ($requestMethod === 'POST') {
     } catch (PDOException $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
         error_log('Admin dashboard action error: ' . $e->getMessage());
-        $pageError = 'Failed to save reservation action.';
+        $pageError = 'Aksi reservasi gagal disimpan.';
     }
 }
 
@@ -84,7 +84,7 @@ try {
     $reservations = [];
     $stats = ['total' => 0, 'cancelled' => 0];
     $revenueTotal = 0;
-    $pageError = 'Failed to load reservation data.';
+    $pageError = 'Data reservasi gagal dimuat.';
 }
 
 if (($_GET['export'] ?? '') === 'csv') {
@@ -108,8 +108,8 @@ $adminPageScript = '../assets/js/admin-dashboard.js';
   <main class="lg:ml-72 px-4 sm:px-8 py-8">
     <div class="flex flex-wrap items-start justify-between gap-4">
       <div>
-        <h1 class="text-2xl sm:text-3xl font-extrabold">Reservations &amp; Operations</h1>
-        <p class="text-sm text-slate-500 mt-1">List of reservations and payment status for the selected date.</p>
+        <h1 class="text-2xl sm:text-3xl font-extrabold">Reservasi &amp; Operasional</h1>
+        <p class="text-sm text-slate-500 mt-1">Daftar reservasi dan status pembayaran untuk tanggal yang dipilih.</p>
       </div>
       <a href="dashboard.php?<?= $escape(http_build_query(['date' => $date, 'q' => $query, 'export' => 'csv'])) ?>" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-50 text-slate-800 text-sm font-semibold hover:bg-indigo-100">
         <span class="material-symbols-outlined text-[18px]">download</span>Export Log
@@ -119,18 +119,18 @@ $adminPageScript = '../assets/js/admin-dashboard.js';
     <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 mt-6">
       <div class="bg-white rounded-2xl p-5 flex items-center justify-between shadow-sm">
         <div>
-          <p class="text-xs font-semibold tracking-wide text-slate-500">TOTAL RESERVATIONS (ALL TIME)</p>
+          <p class="text-xs font-semibold tracking-wide text-slate-500">TOTAL RESERVASI (ALL TIME)</p>
           <p class="text-4xl font-extrabold mt-1"><?= (int) $stats['total'] ?></p>
         </div>
         <div class="w-12 h-12 rounded-xl bg-emerald-100 text-[#0d3b36] flex items-center justify-center">
           <span class="material-symbols-outlined">calendar_today</span>
         </div>
       </div>
-      <a href="reservations.php?date=<?= $escape($date) ?>" class="bg-white rounded-2xl p-5 flex items-center justify-between shadow-sm hover:shadow-md hover:ring-2 hover:ring-emerald-700/15 transition focus:outline-none focus:ring-2 focus:ring-emerald-700" aria-label="View revenue and reservation analytics">
+      <a href="reservations.php?date=<?= $escape($date) ?>" class="bg-white rounded-2xl p-5 flex items-center justify-between shadow-sm hover:shadow-md hover:ring-2 hover:ring-emerald-700/15 transition focus:outline-none focus:ring-2 focus:ring-emerald-700" aria-label="Lihat analitik pemasukan dan reservasi">
         <div>
-          <p class="text-xs font-semibold tracking-wide text-slate-500">TOTAL REVENUE</p>
+          <p class="text-xs font-semibold tracking-wide text-slate-500">TOTAL PEMASUKAN</p>
           <p class="text-2xl sm:text-3xl font-extrabold mt-1">Rp <?= number_format($revenueTotal, 0, ',', '.') ?></p>
-          <p class="text-xs text-emerald-800 font-semibold mt-2">View charts &amp; reservations <span aria-hidden="true">→</span></p>
+          <p class="text-xs text-emerald-800 font-semibold mt-2">Lihat grafik &amp; reservasi <span aria-hidden="true">→</span></p>
         </div>
         <div class="w-12 h-12 rounded-xl bg-emerald-100 text-[#0d3b36] flex items-center justify-center">
           <span class="material-symbols-outlined">monitoring</span>
@@ -138,7 +138,7 @@ $adminPageScript = '../assets/js/admin-dashboard.js';
       </a>
       <div class="bg-white rounded-2xl p-5 flex items-center justify-between shadow-sm">
         <div>
-          <p class="text-xs font-semibold tracking-wide text-slate-500">TOTAL CANCELLED (ALL TIME)</p>
+          <p class="text-xs font-semibold tracking-wide text-slate-500">TOTAL DIBATALKAN (ALL TIME)</p>
           <p class="text-4xl font-extrabold mt-1"><?= (int) $stats['cancelled'] ?></p>
         </div>
         <div class="w-12 h-12 rounded-xl bg-red-100 text-red-600 flex items-center justify-center">
@@ -153,16 +153,16 @@ $adminPageScript = '../assets/js/admin-dashboard.js';
       <form method="get" action="dashboard.php" class="flex flex-wrap items-center gap-3 p-4">
         <div class="flex items-center gap-2 bg-[#f8f8fd] rounded-xl px-4 py-2.5 flex-1 min-w-[200px] max-w-sm">
           <span class="material-symbols-outlined text-[18px] text-slate-500">search</span>
-          <input id="search" name="q" type="search" value="<?= $escape($query) ?>" placeholder="Search name, service, phone, or ID..." class="w-full bg-transparent outline-none text-sm">
+          <input id="search" name="q" type="search" value="<?= $escape($query) ?>" placeholder="Cari nama, layanan, telepon, atau ID..." class="w-full bg-transparent outline-none text-sm">
         </div>
         <label class="flex items-center gap-2 bg-[#f8f8fd] rounded-xl px-4 py-2.5 text-sm">
           <span class="material-symbols-outlined text-[18px] text-slate-500">calendar_month</span>
-          <span class="text-slate-500">Date:</span>
+          <span class="text-slate-500">Tanggal:</span>
           <input id="date-filter" name="date" type="date" value="<?= $escape($date) ?>" onchange="this.form.requestSubmit()" class="bg-transparent outline-none font-semibold">
         </label>
         <div class="ml-auto flex items-center gap-3 text-xs text-slate-500">
-          <span><?= count($reservations) ?> reservations</span>
-          <button type="submit" class="p-2 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-slate-700" aria-label="Refresh">
+          <span><?= count($reservations) ?> reservasi</span>
+          <button type="submit" class="p-2 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-slate-700" aria-label="Tampilkan">
             <span class="material-symbols-outlined text-[18px]">refresh</span>
           </button>
         </div>
@@ -172,7 +172,7 @@ $adminPageScript = '../assets/js/admin-dashboard.js';
         <table class="w-full text-sm min-w-[860px]">
           <thead class="bg-indigo-50/60 text-[11px] tracking-wider text-slate-500 uppercase">
             <tr>
-              <th class="text-left font-semibold px-4 py-3">Customer</th>
+              <th class="text-left font-semibold px-4 py-3">Pelanggan / Name</th>
               <th class="text-left font-semibold px-4 py-3">Phone</th>
               <th class="text-left font-semibold px-4 py-3">Service</th>
               <th class="text-left font-semibold px-4 py-3">Price</th>
@@ -182,7 +182,7 @@ $adminPageScript = '../assets/js/admin-dashboard.js';
           </thead>
           <tbody id="res-body" class="divide-y divide-slate-100">
             <?php if ($reservations === []): ?>
-              <tr><td colspan="6" class="px-4 py-10 text-center text-slate-500">No reservations found for this date.</td></tr>
+              <tr><td colspan="6" class="px-4 py-10 text-center text-slate-500">Tidak ada reservasi pada tanggal ini.</td></tr>
             <?php else: foreach ($reservations as $reservation):
               $cancelled = $reservation['reservation_status'] === 'inactive';
               $paid = $reservation['payment_status'] === 'paid';
@@ -194,23 +194,23 @@ $adminPageScript = '../assets/js/admin-dashboard.js';
                   data-phone="<?= $escape($reservation['phone_number']) ?>" data-service="<?= $escape($reservation['service_name']) ?>"
                   data-date="<?= $escape($reservation['slot_date']) ?>" data-time="<?= $escape($time) ?>"
                   data-price="<?= $escape($reservation['total_payment'] ?? $reservation['service_price'] ?? 0) ?>"
-                  data-paid="<?= $paid ? '1' : '0' ?>" data-status="<?= $cancelled ? 'Cancelled' : 'Active' ?>"
+                  data-paid="<?= $paid ? '1' : '0' ?>" data-status="<?= $cancelled ? 'Dibatalkan' : 'Aktif' ?>"
                   data-message="<?= $escape($reservation['customer_message'] ?? '') ?>">
                 <td class="px-4 py-4"><p class="font-semibold <?= $cancelled ? 'line-through' : 'text-slate-900' ?>"><?= $escape($reservation['full_name']) ?></p><p class="text-xs text-slate-500"><?= $escape($date) ?> • <?= $escape($time) ?> WIB</p></td>
                 <td class="px-4 py-4 font-mono text-xs"><?= $escape($reservation['phone_number']) ?></td>
-                <td class="px-4 py-4"><p class="font-semibold <?= $cancelled ? 'line-through' : 'text-slate-900' ?>"><?= $escape($reservation['service_name']) ?></p><p class="text-xs text-slate-500">Reservation #<?= (int) $reservation['reservation_id'] ?></p></td>
+                <td class="px-4 py-4"><p class="font-semibold <?= $cancelled ? 'line-through' : 'text-slate-900' ?>"><?= $escape($reservation['service_name']) ?></p><p class="text-xs text-slate-500">Reservasi #<?= (int) $reservation['reservation_id'] ?></p></td>
                 <td class="px-4 py-4 font-semibold">Rp <?= number_format((float) ($reservation['total_payment'] ?? $reservation['service_price'] ?? 0), 0, ',', '.') ?></td>
                 <td class="px-4 py-4">
-                  <?php if ($refunded): ?><span class="rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-700">Refunded</span>
-                  <?php elseif ($cancelled): ?><span class="rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-700">Cancelled</span>
-                  <?php elseif ($paid): ?><span class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">Paid</span>
-                  <?php else: ?><span class="text-slate-400" aria-label="Unpaid or pending">—</span><?php endif; ?>
+                  <?php if ($refunded): ?><span class="rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-700">Refund</span>
+                  <?php elseif ($cancelled): ?><span class="rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-700">Dibatalkan</span>
+                  <?php elseif ($paid): ?><span class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">Lunas</span>
+                  <?php else: ?><span class="text-slate-400" aria-label="Belum lunas atau refund">—</span><?php endif; ?>
                 </td>
                 <td class="px-4 py-4 text-right"><div class="flex justify-end gap-2">
-                  <button type="button" data-act="detail" class="rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-slate-700">Details</button>
-                  <?php if (!$cancelled && !$paid && !$refunded): ?><button type="button" data-act="pay" class="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white">Record Cash</button><?php endif; ?>
-                  <?php if (!$cancelled): ?><button type="button" data-act="cancel" class="p-1 text-red-600" aria-label="Cancel"><span class="material-symbols-outlined text-[18px]">close</span></button>
-                  <?php elseif ($paid): ?><a href="refunds.php?q=<?= (int) $reservation['reservation_id'] ?>" class="rounded-lg bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800">View Refund</a><?php endif; ?>
+                  <button type="button" data-act="detail" class="rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-slate-700">Detail</button>
+                  <?php if (!$cancelled && !$paid && !$refunded): ?><button type="button" data-act="pay" class="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white">Catat Tunai</button><?php endif; ?>
+                  <?php if (!$cancelled): ?><button type="button" data-act="cancel" class="p-1 text-red-600" aria-label="Batalkan"><span class="material-symbols-outlined text-[18px]">close</span></button>
+                  <?php elseif ($paid): ?><a href="refunds.php?q=<?= (int) $reservation['reservation_id'] ?>" class="rounded-lg bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800">Lihat Refund</a><?php endif; ?>
                 </div></td>
               </tr>
             <?php endforeach; endif; ?>
@@ -218,19 +218,19 @@ $adminPageScript = '../assets/js/admin-dashboard.js';
         </table>
       </div>
 
-      <p class="px-4 py-4 text-xs text-slate-500">Showing <?= count($reservations) ?> reservations for <?= $escape($date) ?>.</p>
+      <p class="px-4 py-4 text-xs text-slate-500">Menampilkan <?= count($reservations) ?> reservasi untuk <?= $escape($date) ?>.</p>
     </section>
   </main>
 
   <div id="detail-modal" class="modal hidden fixed inset-0 z-50 items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
     <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
       <div class="flex items-center justify-between px-6 py-4 bg-indigo-50/60">
-        <h3 class="font-bold text-lg">Reservation Details</h3>
+        <h3 class="font-bold text-lg">Detail Reservasi</h3>
         <button data-close-modal class="p-1 rounded-lg hover:bg-white/70"><span class="material-symbols-outlined">close</span></button>
       </div>
       <dl id="detail-body" class="px-6 py-5 text-sm grid grid-cols-3 gap-y-3"></dl>
       <div class="px-6 pb-5 flex justify-end">
-        <button data-close-modal class="px-4 py-2 rounded-xl bg-slate-100 text-sm font-semibold text-slate-600 hover:bg-slate-200">Close</button>
+        <button data-close-modal class="px-4 py-2 rounded-xl bg-slate-100 text-sm font-semibold text-slate-600 hover:bg-slate-200">Tutup</button>
       </div>
     </div>
   </div>

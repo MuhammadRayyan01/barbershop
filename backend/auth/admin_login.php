@@ -15,7 +15,7 @@ $login = is_array($data) ? trim((string) ($data['login'] ?? '')) : '';
 $password = is_array($data) ? ($data['password'] ?? '') : '';
 
 if ($login === '' || !is_string($password) || $password === '') {
-    jsonResponse(422, ['success' => false, 'message' => 'Username/email and password are required.']);
+    jsonResponse(422, ['success' => false, 'message' => 'Username/email dan password wajib diisi.']);
 }
 
 try {
@@ -29,7 +29,7 @@ try {
     $admin = $stmt->fetch(PDO::FETCH_ASSOC);
 
     if (!$admin || !password_verify($password, $admin['password_hash'])) {
-        jsonResponse(401, ['success' => false, 'message' => 'Invalid username/email or password.']);
+        jsonResponse(401, ['success' => false, 'message' => 'Username/email atau password salah.']);
     }
 
     session_regenerate_id(true);
@@ -37,8 +37,8 @@ try {
     $_SESSION['admin_name'] = $admin['full_name'];
     unset($admin['password_hash']);
 
-    jsonResponse(200, ['success' => true, 'message' => 'Signed in successfully.', 'data' => $admin]);
+    jsonResponse(200, ['success' => true, 'message' => 'Login berhasil.', 'data' => $admin]);
 } catch (PDOException $e) {
     error_log('Admin login error: ' . $e->getMessage());
-    jsonResponse(500, ['success' => false, 'message' => 'Unable to process admin login.']);
+    jsonResponse(500, ['success' => false, 'message' => 'Tidak dapat memproses login admin.']);
 }

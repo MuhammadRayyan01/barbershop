@@ -374,7 +374,7 @@ if ($action === 'create_hold') {
     if (!is_string($customerMessageRaw)) {
         bookingApiResponse(422, [
             'success' => false,
-            'message' => 'Booking message must be plain text.'
+            'message' => 'Pesan reservasi harus berupa teks.'
         ]);
     }
     $customerMessage = trim($customerMessageRaw);
@@ -384,7 +384,7 @@ if ($action === 'create_hold') {
     if ($customerMessageLength > 500) {
         bookingApiResponse(422, [
             'success' => false,
-            'message' => 'Booking message cannot exceed 500 characters.'
+            'message' => 'Pesan reservasi tidak boleh lebih dari 500 karakter.'
         ]);
     }
 

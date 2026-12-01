@@ -4,7 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../backend/middleware/require_admin_page.php';
 require_once __DIR__ . '/../backend/config/csrf.php';
 
-$adminPageTitle = 'Add Admin | Pemon Barbershop';
+$adminPageTitle = 'Tambah Admin | Pemon Barbershop';
 $adminPageScript = '../assets/js/admin-register.js';
 $csrfToken = getCsrfToken();
 $errors = [];
@@ -22,22 +22,22 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $passwordConfirm = $_POST['password_confirm'] ?? '';
 
     if ($values['full_name'] === '' || $values['username'] === '' || $values['email'] === '' || !is_string($password) || $password === '' || !is_string($passwordConfirm) || $passwordConfirm === '') {
-        $errors[] = 'All fields are required.';
+        $errors[] = 'Semua kolom wajib diisi.';
     }
     if (strlen($values['full_name']) > 150 || strlen($values['username']) > 50 || strlen($values['email']) > 254) {
-        $errors[] = 'Full name, username, or email exceeds the maximum length.';
+        $errors[] = 'Nama, username, atau email melebihi batas panjang.';
     }
     if ($values['email'] !== '' && filter_var($values['email'], FILTER_VALIDATE_EMAIL) === false) {
-        $errors[] = 'Please enter a valid email address.';
+        $errors[] = 'Masukkan alamat email yang valid.';
     }
     if ($values['username'] !== '' && filter_var($values['username'], FILTER_VALIDATE_EMAIL) !== false) {
-        $errors[] = 'Username cannot be an email address.';
+        $errors[] = 'Username tidak boleh berupa alamat email.';
     }
     if (is_string($password) && (strlen($password) < 12 || strlen($password) > 72)) {
-        $errors[] = 'Password must be between 12 and 72 characters.';
+        $errors[] = 'Kata sandi harus terdiri dari 12 sampai 72 karakter.';
     }
     if (is_string($password) && is_string($passwordConfirm) && $password !== $passwordConfirm) {
-        $errors[] = 'Password confirmation does not match.';
+        $errors[] = 'Konfirmasi kata sandi tidak cocok.';
     }
 
     if (!$errors) {
@@ -45,7 +45,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $check = $pdo->prepare('SELECT 1 FROM admin WHERE username = :username OR email = :email LIMIT 1');
             $check->execute(['username' => $values['username'], 'email' => $values['email']]);
             if ($check->fetchColumn()) {
-                $errors[] = 'Username or email is already registered as an admin.';
+                $errors[] = 'Username atau email sudah terdaftar sebagai admin.';
             } else {
                 $insert = $pdo->prepare(
                     'INSERT INTO admin (username, email, password_hash, full_name)
@@ -63,8 +63,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         } catch (PDOException $e) {
             error_log('Admin registration error: ' . $e->getMessage());
             $errors[] = $e->getCode() === '23505'
-                ? 'Username or email is already registered as an admin.'
-                : 'Failed to register admin. Please try again.';
+                ? 'Username atau email sudah terdaftar sebagai admin.'
+                : 'Pendaftaran admin gagal diproses. Silakan coba lagi.';
         }
     }
 }
@@ -74,14 +74,14 @@ require __DIR__ . '/includes/header.php';
 <main class="lg:ml-72 px-4 sm:px-8 py-8">
   <div class="max-w-3xl">
     <div class="mb-6">
-      <p class="text-xs font-semibold uppercase tracking-widest text-slate-500">Admin Management</p>
-      <h1 class="mt-1 text-2xl sm:text-3xl font-extrabold">Add Admin</h1>
-      <p class="mt-1 text-sm text-slate-500">Create a new administrator account to access the management portal.</p>
+      <p class="text-xs font-semibold uppercase tracking-widest text-slate-500">Manajemen Admin</p>
+      <h1 class="mt-1 text-2xl sm:text-3xl font-extrabold">Tambah Admin</h1>
+      <p class="mt-1 text-sm text-slate-500">Buat akun administrator baru untuk mengakses portal manajemen.</p>
     </div>
 
     <section class="rounded-2xl bg-white p-6 shadow-sm sm:p-8">
       <?php if ($created): ?>
-        <p role="status" class="mb-6 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Admin account registered successfully.</p>
+        <p role="status" class="mb-6 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Akun admin berhasil didaftarkan.</p>
       <?php endif; ?>
       <?php if ($errors): ?>
         <div role="alert" class="mb-6 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -92,7 +92,7 @@ require __DIR__ . '/includes/header.php';
       <form method="post" action="register.php" class="space-y-5">
         <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
         <div>
-          <label for="full_name" class="mb-2 block text-sm font-semibold">Full Name</label>
+          <label for="full_name" class="mb-2 block text-sm font-semibold">Nama Lengkap</label>
           <input id="full_name" name="full_name" type="text" maxlength="150" autocomplete="name" required value="<?= $escape($values['full_name']) ?>" class="w-full rounded-xl border border-slate-200 bg-[#f8f8fd] px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-[#0d3b36]/20">
         </div>
         <div class="grid gap-5 sm:grid-cols-2">
@@ -107,17 +107,17 @@ require __DIR__ . '/includes/header.php';
         </div>
         <div class="grid gap-5 sm:grid-cols-2">
           <div>
-            <label for="password" class="mb-2 block text-sm font-semibold">Password</label>
+            <label for="password" class="mb-2 block text-sm font-semibold">Kata Sandi</label>
             <input id="password" name="password" type="password" minlength="12" maxlength="72" autocomplete="new-password" required class="w-full rounded-xl border border-slate-200 bg-[#f8f8fd] px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-[#0d3b36]/20">
-            <p class="mt-1 text-xs text-slate-500">12–72 characters</p>
+            <p class="mt-1 text-xs text-slate-500">12–72 karakter</p>
           </div>
           <div>
-            <label for="password_confirm" class="mb-2 block text-sm font-semibold">Confirm Password</label>
+            <label for="password_confirm" class="mb-2 block text-sm font-semibold">Konfirmasi Kata Sandi</label>
             <input id="password_confirm" name="password_confirm" type="password" minlength="12" maxlength="72" autocomplete="new-password" required class="w-full rounded-xl border border-slate-200 bg-[#f8f8fd] px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-[#0d3b36]/20">
           </div>
         </div>
         <div class="flex justify-end border-t border-slate-100 pt-4">
-          <button type="submit" class="rounded-xl bg-[#0d3b36] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#082724]">Register Admin</button>
+          <button type="submit" class="rounded-xl bg-[#0d3b36] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#082724]">Daftarkan Admin</button>
         </div>
       </form>
     </section>
