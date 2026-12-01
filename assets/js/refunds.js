@@ -1,4 +1,4 @@
-initAdminShell('refunds', ['Studio Management', 'Administration Portal', 'Refunds & Invoices']);
+initAdminShell('refunds', ['Manajemen Studio', 'Portal Administrasi', 'Pengembalian Dana & Nota']);
 
 const refundBody = document.getElementById('ref-body');
 const refundForm = document.getElementById('refund-action-form');

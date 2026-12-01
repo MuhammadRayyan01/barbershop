@@ -1,1 +1,1 @@
-initAdminShell('register', ['Studio Management', 'Administration Portal', 'Tambah Admin']);
+initAdminShell('register', ['Manajemen Studio', 'Portal Administrasi', 'Tambah Admin']);

@@ -1,11 +1,11 @@
 const ADMIN_NAV = [
-  { key: 'dashboard',   label: 'Dashboard',   icon: 'dashboard',       href: 'dashboard.php' },
-  { key: 'reservations', label: 'Reservations', icon: 'calendar_month', href: 'reservations.php' },
-  { key: 'services',    label: 'Services',    icon: 'content_cut',     href: 'services.php' },
-  { key: 'slots',       label: 'Time Slots',  icon: 'schedule',        href: 'time-slots.php' },
-  { key: 'add-service', label: 'Add Service', icon: 'add_circle',      href: 'add-service.php' },
-  { key: 'refunds',     label: 'Refunds',     icon: 'currency_exchange', href: 'refunds.php' },
-  { key: 'register',    label: 'Tambah Admin', icon: 'person_add',     href: 'register.php' },
+  { key: 'dashboard',    label: 'Dashboard',         icon: 'dashboard',         href: 'dashboard.php' },
+  { key: 'reservations', label: 'Reservasi',         icon: 'calendar_month',    href: 'reservations.php' },
+  { key: 'services',     label: 'Layanan',           icon: 'content_cut',       href: 'services.php' },
+  { key: 'slots',        label: 'Slot Waktu',        icon: 'schedule',          href: 'time-slots.php' },
+  { key: 'add-service',  label: 'Tambah Layanan',    icon: 'add_circle',        href: 'add-service.php' },
+  { key: 'refunds',      label: 'Pengembalian Dana', icon: 'currency_exchange', href: 'refunds.php' },
+  { key: 'register',     label: 'Tambah Admin',      icon: 'person_add',        href: 'register.php' },
 ];
 
 function rupiah(n) {
@@ -98,7 +98,7 @@ function initAdminShell(active, crumbs) {
       </div>
       <nav class="mt-6 flex flex-col gap-1">${nav}</nav>
       <a href="logout.php" class="mt-auto flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-red-600 hover:bg-red-50">
-        <span class="material-symbols-outlined text-[20px]">logout</span>Log Out
+        <span class="material-symbols-outlined text-[20px]">logout</span>Keluar
       </a>
     </aside>`;
 
