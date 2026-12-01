@@ -1,4 +1,4 @@
-initAdminShell('slots', ['Studio Management', 'Administration Portal', 'Date Time Slot']);
+initAdminShell('slots', ['Manajemen Studio', 'Portal Administrasi', 'Slot Waktu']);
 
 const bulkForm = document.getElementById('bulk-slots-form');
 const statusText = document.getElementById('slot-changes-status');
