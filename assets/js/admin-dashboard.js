@@ -1,4 +1,4 @@
-initAdminShell('dashboard', ['Studio Management', 'Administration Portal']);
+initAdminShell('dashboard', ['Manajemen Studio', 'Portal Administrasi']);
 
 const reservationBody = document.getElementById('res-body');
 const actionForm = document.getElementById('reservation-action-form');

@@ -1,4 +1,4 @@
-initAdminShell('reservations', ['Studio Management', 'Reservations']);
+initAdminShell('reservations', ['Manajemen Studio', 'Portal Administrasi', 'Reservasi']);
 
 document.addEventListener('DOMContentLoaded', () => {
   const dialog = document.getElementById('reschedule-dialog');

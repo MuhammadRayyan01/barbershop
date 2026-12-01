@@ -1,4 +1,4 @@
-initAdminShell('services', ['Studio Management', 'Administration Portal', 'Services']);
+initAdminShell('services', ['Manajemen Studio', 'Portal Administrasi', 'Layanan']);
 
 const serviceForm = document.getElementById('update-form');
 const serviceActionForm = document.getElementById('service-action-form');
