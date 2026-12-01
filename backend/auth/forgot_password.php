@@ -6,6 +6,7 @@ require_once __DIR__ . '/../config/response.php';
 require_once __DIR__ . '/../config/csrf.php';
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/load_env.php';
+require_once __DIR__ . '/../config/app_url.php';
 require_once __DIR__ . '/../config/mailer.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -39,15 +40,8 @@ try {
             $save->execute(['user_id' => $user['user_id'], 'token_hash' => $tokenHash]);
             $pdo->commit();
 
-            $baseUrl = rtrim((string) (getenv('APP_BASE_URL') ?: ''), '/');
-            if ($baseUrl === '') {
-                $host = (string) ($_SERVER['HTTP_HOST'] ?? '');
-                $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
-                if (preg_match('/^[a-zA-Z0-9.-]+(?::[0-9]{1,5})?$/', $host) === 1) {
-                    $baseUrl = $scheme . '://' . $host;
-                }
-            }
-            if ($baseUrl === '' || filter_var($baseUrl, FILTER_VALIDATE_URL) === false || !in_array((string) parse_url($baseUrl, PHP_URL_SCHEME), ['http', 'https'], true)) {
+            $baseUrl = resolveAppBaseUrl();
+            if ($baseUrl === null) {
                 $pdo->prepare('DELETE FROM password_reset_tokens WHERE user_id = :user_id')->execute(['user_id' => $user['user_id']]);
                 jsonResponse(500, ['success' => false, 'message' => 'Tautan reset belum dapat dibuat. Periksa konfigurasi alamat aplikasi.']);
             }
