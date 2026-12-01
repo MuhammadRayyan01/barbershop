@@ -23,15 +23,15 @@
         <span class="material-symbols-outlined" aria-hidden="true">menu</span>
       </button>
       <nav class="main-nav" id="main-nav" aria-label="Navigasi utama">
+        <a href="/">Beranda</a>
         <a href="/#layanan">Layanan</a>
         <a href="/#cara-reservasi">Cara Reservasi</a>
-        <a href="/#jadwal">Jadwal</a>
-        <a href="/#lokasi">Lokasi</a>
-        <a href="/user/dashboard/aboutUs.html" aria-current="page" style="color:var(--green);font-weight:800">Tentang Kami</a>
+        <a href="#lokasi">Lokasi</a>
+        <a href="/user/dashboard/aboutUs.html" aria-current="page">Tentang Kami</a>
       </nav>
       <div class="nav-actions">
-        <a class="button button-primary button-small" id="nav-account-link" href="/user/login.php">Masuk</a>
-        <a class="button button-primary button-small nav-book" id="nav-booking-link" href="/user/login.php?next=booking">Reservasi</a>
+        <a class="button button-primary button-small" href="/user/login.php">Masuk</a>
+        <a class="button button-primary button-small nav-book" href="/user/login.php?next=booking">Reservasi</a>
       </div>
     </div>
   </header>
@@ -54,7 +54,7 @@
           <h1>Grooming presisi. Pengalaman studio yang tenang dan terencana.</h1>
           <p>Pemon Barbershop hadir untuk menghadirkan standar perawatan rambut pria yang rapi, higienis, dan tepat waktu. Kami memadukan keahlian barber berpengalaman dengan sistem reservasi online yang transparan agar setiap kunjungan terasa nyaman sejak sebelum kamu tiba.</p>
           <div class="hero-actions">
-            <a class="button button-primary js-booking-link" href="/user/login.php?next=booking">Buat reservasi <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
+            <a class="button button-primary" href="/user/login.php?next=booking">Buat reservasi <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
             <a class="button button-light" href="/user/dashboard/schedule.php">Lihat jadwal tersedia</a>
           </div>
           <div class="hero-points" aria-label="Informasi studio">
@@ -147,12 +147,12 @@
           <p>Jl. Senopati No. 42, Kebayoran Baru, Jakarta Selatan</p>
           <p class="section-description">Buka setiap hari pukul 10:00–22:00 WIB. Pesan slot secara online terlebih dahulu untuk memastikan barber pilihanmu tersedia saat tiba di studio.</p>
         </div>
-        <a class="button button-primary js-booking-link" href="/user/login.php?next=booking">Reservasi sekarang <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
+        <a class="button button-primary" href="/user/login.php?next=booking">Reservasi sekarang <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
       </div>
     </section>
   </main>
 
-  <a class="whatsapp-float" style="position:fixed;right:20px;bottom:20px;z-index:50;display:inline-flex;align-items:center;gap:8px;padding:12px 20px;border-radius:9999px;background:#25D366;color:#fff;font-size:14px;font-weight:700;box-shadow:0 10px 25px rgba(0,0,0,.18)" href="https://wa.me/6282313128282" target="_blank" rel="noopener noreferrer" aria-label="Chat Pemon Barbershop di WhatsApp"><span aria-hidden="true">✆</span><span>WhatsApp</span></a>
+  <a class="whatsapp-float" href="https://wa.me/6282313128282" target="_blank" rel="noopener noreferrer" aria-label="Chat Pemon Barbershop di WhatsApp"><span aria-hidden="true">✆</span><span>WhatsApp</span></a>
 
   <footer class="site-footer">
     <div class="landing-container footer-inner">
@@ -161,54 +161,15 @@
         <span class="brand-name">PEMON <small>BARBERSHOP</small></span>
       </a>
       <p>&copy; <span id="footer-year">2026</span> Pemon Barbershop. Waktu operasional menggunakan WIB.</p>
-      <a id="footer-account-link" href="/user/login.php">Masuk ke akun</a>
+      <nav class="footer-links" aria-label="Tautan cepat">
+        <a href="/">Beranda</a>
+        <a href="/user/dashboard/schedule.php">Jadwal</a>
+        <a href="/user/register.php">Daftar</a>
+        <a href="/user/login.php">Masuk</a>
+      </nav>
     </div>
   </footer>
 
-  <script>
-    (() => {
-      const yearEl = document.getElementById('footer-year');
-      if (yearEl) yearEl.textContent = String(new Date().getFullYear());
-
-      const toggle = document.getElementById('menu-toggle');
-      const nav = document.getElementById('main-nav');
-      if (toggle && nav) {
-        toggle.addEventListener('click', () => {
-          const open = nav.classList.toggle('is-open');
-          toggle.setAttribute('aria-expanded', String(open));
-        });
-        nav.querySelectorAll('a').forEach(link => {
-          link.addEventListener('click', () => {
-            nav.classList.remove('is-open');
-            toggle.setAttribute('aria-expanded', 'false');
-          });
-        });
-      }
-
-      fetch('/backend/auth/me.php', {
-        headers: { Accept: 'application/json' },
-        credentials: 'same-origin',
-        cache: 'no-store'
-      })
-        .then(res => (res.ok ? res.json() : null))
-        .then(result => {
-          if (!result || !result.success || !result.data) return;
-          const accountLink = document.getElementById('nav-account-link');
-          const footerAccountLink = document.getElementById('footer-account-link');
-          if (accountLink) {
-            accountLink.href = '/user/dashboard/index.php';
-            accountLink.textContent = 'Dashboard';
-          }
-          if (footerAccountLink) {
-            footerAccountLink.href = '/user/dashboard/index.php';
-            footerAccountLink.textContent = 'Dashboard pelanggan';
-          }
-          document.querySelectorAll('.js-booking-link, #nav-booking-link').forEach(link => {
-            link.href = '/user/booking/booking.php';
-          });
-        })
-        .catch(() => {});
-    })();
-  </script>
+  <script src="/assets/js/about-us.js" defer></script>
 </body>
 </html>
