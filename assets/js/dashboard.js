@@ -923,6 +923,9 @@ document.addEventListener('DOMContentLoaded', () => {
             errorMessage.className = 'rounded-xl bg-red-50 p-4 text-sm text-red-700';
             errorMessage.textContent = 'Jadwal reservasi gagal dimuat. Coba muat ulang halaman.';
             reservationContainer.appendChild(errorMessage);
+        } finally {
+            window.__pemonDashboardReservationsReady = true;
+            document.dispatchEvent(new CustomEvent('pemon:dashboard-reservations-ready'));
         }
     }
 

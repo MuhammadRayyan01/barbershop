@@ -44,6 +44,9 @@ $headerNavLink = static function (string $key, string $label, string $url) use (
   <title><?= $headerEscape($headerTitle) ?></title>
   <link rel="stylesheet" href="<?= $headerEscape($assetPrefix . 'assets/css/tailwind.css') ?>">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0">
+  <?php foreach (($userPageStyles ?? []) as $pageStyle): ?>
+    <link rel="stylesheet" href="<?= $headerEscape($pageStyle) ?>">
+  <?php endforeach; ?>
   <!-- Shared account JavaScript: dropdown, profile popup, logout popup -->
   <script src="<?= $headerEscape($assetPrefix . 'assets/js/app.js') ?>" defer></script>
 </head>
@@ -54,7 +57,7 @@ $headerNavLink = static function (string $key, string $label, string $url) use (
       <span class="font-bold tracking-wide">PEMON <span class="block text-xs font-normal text-gray-500">BARBERSHOP</span></span>
     </a>
 
-    <nav class="order-last flex w-full items-center justify-center gap-4 border-t border-gray-200/70 pt-3 text-xs font-medium sm:order-none sm:w-auto sm:justify-start sm:border-0 sm:pt-0 sm:text-sm sm:gap-5" aria-label="Navigasi utama">
+    <nav id="tour-nav-menu" class="order-last flex w-full items-center justify-center gap-4 border-t border-gray-200/70 pt-3 text-xs font-medium sm:order-none sm:w-auto sm:justify-start sm:border-0 sm:pt-0 sm:text-sm sm:gap-5" aria-label="Navigasi utama">
       <?= $headerNavLink('dashboard', 'Dashboard', $dashboardUrl) ?>
       <?= $headerNavLink('schedule', 'Jadwal', $scheduleUrl) ?>
       <?= $headerNavLink('reservations', 'Reservasi', $reservationsUrl) ?>
