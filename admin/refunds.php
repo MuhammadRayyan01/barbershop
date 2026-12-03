@@ -11,6 +11,7 @@ $pageError = '';
 $flashMessage = $_SESSION['admin_flash'] ?? '';
 unset($_SESSION['admin_flash']);
 
+
 if ($requestMethod === 'POST') {
     requireValidCsrfToken(is_string($_POST['csrf_token'] ?? null) ? $_POST['csrf_token'] : '');
     $reservationId = filter_var($_POST['reservation_id'] ?? null, FILTER_VALIDATE_INT);
