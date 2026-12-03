@@ -18,7 +18,15 @@ $userPageTitle = 'Dashboard Pelanggan | Pemon Barbershop';
 $userActivePage = 'dashboard';
 $userAssetPrefix = '../../';
 $userBodyClass = 'bg-[#f4f7f5] text-[#0d3b36] font-sans min-h-screen flex flex-col justify-between p-6';
-$userPageScripts = ['../../assets/js/dashboard.js'];
+$userPageStyles = [
+    'https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.css',
+    '../../assets/css/dashboard-tour.css',
+];
+$userPageScripts = [
+    'https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.js.iife.js',
+    '../../assets/js/dashboard.js',
+    '../../assets/js/dashboard-tour.js',
+];
 
 require_once __DIR__ . '/../../includes/header.php';
 ?>
@@ -31,11 +39,23 @@ require_once __DIR__ . '/../../includes/header.php';
 >
 
     <section class="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-gray-100 space-y-6" aria-labelledby="dashboard-title">
-        <div>
-            <span class="inline-flex items-center gap-2 bg-[#e2efe8] text-[#0d3b36] text-xs font-semibold px-3 py-1 rounded-full">
-                <span aria-hidden="true">●</span>
-                IKHTISAR AKUN
-            </span>
+        <div id="tour-welcome">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <span class="inline-flex items-center gap-2 bg-[#e2efe8] text-[#0d3b36] text-xs font-semibold px-3 py-1 rounded-full">
+                    <span aria-hidden="true">●</span>
+                    IKHTISAR AKUN
+                </span>
+
+                <button
+                    type="button"
+                    id="restart-dashboard-tour-btn"
+                    class="dashboard-tour-help-btn"
+                    aria-label="Buka panduan dashboard"
+                >
+                    <span class="material-symbols-rounded dashboard-tour-help-icon" aria-hidden="true">help</span>
+                    <span>Panduan</span>
+                </button>
+            </div>
 
             <h1 id="dashboard-title" class="mt-4 text-2xl sm:text-3xl font-extrabold text-[#0d3b36] leading-tight">
                 Selamat datang kembali,
@@ -48,6 +68,7 @@ require_once __DIR__ . '/../../includes/header.php';
         </div>
 
         <div
+            id="tour-reservation-summary"
             class="grid grid-cols-1 gap-4 sm:gap-8"
             aria-label="Ringkasan reservasi"
         >
@@ -63,7 +84,7 @@ require_once __DIR__ . '/../../includes/header.php';
 
         <hr class="border-gray-100">
 
-        <section aria-labelledby="reservasi-title">
+        <section id="tour-reservation-details" aria-labelledby="reservasi-title">
             <div class="mb-3 flex items-center justify-between gap-3">
                 <h2 id="reservasi-title" class="font-bold text-sm">Reservasi Mendatang</h2>
                 <a href="reservations.php" class="text-xs font-semibold text-[#0d3b36] hover:underline">Lihat semua</a>
