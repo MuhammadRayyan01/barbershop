@@ -47,6 +47,9 @@ if ($range === 'day') {
 }
 $query = trim((string) ($_GET['q'] ?? ''));
 $reservations = [];
+$totalReservations = 0;
+$totalPages = 1;
+$page = 1;
 $chartRevenue = [];
 $periodReservationCount = 0;
 $paidRevenue = 0.0;
@@ -57,7 +60,7 @@ $popularServices = [];
 $operationPeriod = $_GET['ops_period'] ?? 'today';
 if (!in_array($operationPeriod, ['today', 'tomorrow', 'later'], true)) $operationPeriod = 'today';
 $operationPage = filter_var($_GET['ops_page'] ?? 1, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 1;
-$operationPerPage = 25;
+$operationPerPage = 4;
 $operationTotal = 0;
 $operationTotalPages = 1;
 $operationReservations = [];
@@ -297,14 +300,15 @@ $chartBaseY = 205;
 $chartMaxHeight = 155;
 $chartStep = $chartWidth / max(1, count($chartItems));
 $chartBarWidth = min(22, $chartStep * 0.62);
-$operationUrl = static function (string $period, int $page) use ($range, $date, $customStartValue, $customEndValue, $query): string {
-    $params = ['range' => $range, 'ops_period' => $period, 'ops_page' => $page];
+$operationUrl = static function (string $period, int $targetPage) use ($range, $date, $customStartValue, $customEndValue, $query, $page): string {
+    $params = ['range' => $range, 'ops_period' => $period, 'ops_page' => $targetPage];
     if ($range === 'day') $params['date'] = $date;
     if ($range === 'custom') {
         $params['start_date'] = $customStartValue;
         $params['end_date'] = $customEndValue;
     }
     if ($query !== '') $params['q'] = $query;
+    if (($page ?? 1) > 1) $params['page'] = $page;
     return 'reservations.php?' . http_build_query($params);
 };
 $adminPageTitle = 'Pemasukan & Reservasi | Pemon Admin';
@@ -364,20 +368,32 @@ $adminPageScript = '../assets/js/admin-reservations.js';
                 <td class="px-4 py-4 text-right font-semibold">Rp <?= number_format((float) $operationReservation['total_payment'], 0, ',', '.') ?></td>
                 <td class="px-4 py-4 text-right"><div class="flex justify-end gap-2">
                   <button type="button" class="open-reschedule rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900 hover:bg-emerald-100" data-reservation-id="<?= (int) $operationReservation['reservation_id'] ?>" data-customer="<?= $escape($operationReservation['full_name']) ?>" data-current="<?= $escape($operationStart->format('d/m/Y H:i')) ?>">Ganti jadwal</button>
-                  <button type="button" class="cancel-affected-reservation rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100" data-reservation-id="<?= (int) $operationReservation['reservation_id'] ?>" data-customer="<?= $escape($operationReservation['full_name']) ?>">Batalkan &amp; refund</button>
+                  <button type="button" class="cancel-affected-reservation rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60" data-reservation-id="<?= (int) $operationReservation['reservation_id'] ?>" data-customer="<?= $escape($operationReservation['full_name']) ?>">Batalkan &amp; refund</button>
                 </div></td>
               </tr>
             <?php endforeach; endif; ?>
           </tbody>
         </table>
       </div>
-      <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-4">
+      <nav class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-4" aria-label="Navigasi halaman reservasi mendatang">
         <p class="text-sm text-slate-500">Halaman <?= $operationPage ?> dari <?= $operationTotalPages ?> · <?= $operationTotal ?> reservasi</p>
-        <div class="flex gap-2">
-          <?php if ($operationPage > 1): ?><a href="<?= $escape($operationUrl($operationPeriod, $operationPage - 1)) ?>" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700">Sebelumnya</a><?php endif; ?>
-          <?php if ($operationPage < $operationTotalPages): ?><a href="<?= $escape($operationUrl($operationPeriod, $operationPage + 1)) ?>" class="rounded-lg bg-[#0d3b36] px-4 py-2 text-sm font-semibold text-white">Berikutnya</a><?php endif; ?>
+        <div class="flex flex-wrap items-center gap-2">
+          <?php if ($operationPage > 1): ?><a href="<?= $escape($operationUrl($operationPeriod, $operationPage - 1)) ?>" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Sebelumnya</a><?php else: ?><span class="rounded-lg border border-slate-100 px-4 py-2 text-sm text-slate-300">Sebelumnya</span><?php endif; ?>
+          <?php if ($operationTotalPages > 1):
+            $opStartPage = max(1, $operationPage - 2);
+            $opEndPage = min($operationTotalPages, $opStartPage + 4);
+            $opStartPage = max(1, $opEndPage - 4);
+            for ($p = $opStartPage; $p <= $opEndPage; $p++):
+          ?>
+            <?php if ($p === $operationPage): ?>
+              <span aria-current="page" class="rounded-lg bg-[#0d3b36] px-3 py-2 text-sm font-semibold text-white"><?= $p ?></span>
+            <?php else: ?>
+              <a href="<?= $escape($operationUrl($operationPeriod, $p)) ?>" class="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"><?= $p ?></a>
+            <?php endif; ?>
+          <?php endfor; endif; ?>
+          <?php if ($operationPage < $operationTotalPages): ?><a href="<?= $escape($operationUrl($operationPeriod, $operationPage + 1)) ?>" class="rounded-lg bg-[#0d3b36] px-4 py-2 text-sm font-semibold text-white hover:bg-[#082724]">Berikutnya</a><?php else: ?><span class="rounded-lg bg-slate-100 px-4 py-2 text-sm text-slate-400">Berikutnya</span><?php endif; ?>
         </div>
-      </div>
+      </nav>
     <?php endif; ?>
   </section>
 
@@ -537,7 +553,7 @@ $adminPageScript = '../assets/js/admin-reservations.js';
       </table>
     </div>
     <?php
-      $paginationParams = ['range' => $range];
+      $paginationParams = ['range' => $range, 'ops_period' => $operationPeriod, 'ops_page' => $operationPage];
       if ($range === 'day') $paginationParams['date'] = $date;
       if ($range === 'custom') {
           $paginationParams['start_date'] = $customStartValue;

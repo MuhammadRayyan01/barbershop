@@ -209,8 +209,7 @@ $adminPageScript = '../assets/js/admin-dashboard.js';
                 <td class="px-4 py-4 text-right"><div class="flex justify-end gap-2">
                   <button type="button" data-act="detail" class="rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-slate-700">Detail</button>
                   <?php if (!$cancelled && !$paid && !$refunded): ?><button type="button" data-act="pay" class="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white">Catat Tunai</button><?php endif; ?>
-                  <?php if (!$cancelled): ?><button type="button" data-act="cancel" class="p-1 text-red-600" aria-label="Batalkan"><span class="material-symbols-outlined text-[18px]">close</span></button>
-                  <?php elseif ($paid): ?><a href="refunds.php?q=<?= (int) $reservation['reservation_id'] ?>" class="rounded-lg bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800">Lihat Refund</a><?php endif; ?>
+                  <?php if ($cancelled && $paid): ?><a href="refunds.php?q=<?= (int) $reservation['reservation_id'] ?>" class="rounded-lg bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800">Lihat Refund</a><?php endif; ?>
                 </div></td>
               </tr>
             <?php endforeach; endif; ?>

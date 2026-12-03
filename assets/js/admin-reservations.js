@@ -13,6 +13,63 @@ document.addEventListener('DOMContentLoaded', () => {
   const consent = document.getElementById('reschedule-consent');
   const csrfToken = document.getElementById('admin-reservations-csrf')?.value || '';
 
+  const showActionNotice = (text, isError = false) => {
+    let notice = document.getElementById('admin-action-notice');
+    if (!notice) {
+      notice = document.createElement('div');
+      notice.id = 'admin-action-notice';
+      notice.setAttribute('role', 'status');
+      notice.setAttribute('aria-live', 'polite');
+      document.body.appendChild(notice);
+    }
+    notice.className = `fixed right-5 top-20 z-[70] max-w-md rounded-xl px-5 py-3 text-sm font-semibold text-white shadow-lg ${isError ? 'bg-red-700' : 'bg-emerald-700'}`;
+    notice.textContent = text;
+  };
+
+  document.querySelectorAll('.cancel-affected-reservation').forEach(button => {
+    button.addEventListener('click', async () => {
+      const reservationId = Number(button.dataset.reservationId);
+      const customerName = button.dataset.customer || 'pelanggan ini';
+      if (!reservationId) return;
+
+      const confirmed = await confirmDialog({
+        title: 'Batalkan & refund reservasi?',
+        message: `Reservasi ${customerName} akan dibatalkan. Pengembalian dana diproses sesuai metode pembayaran, dan pelanggan akan melihat statusnya di dashboard.`,
+        okLabel: 'Batalkan & Refund',
+        danger: true,
+      });
+      if (!confirmed) return;
+
+      const originalLabel = button.textContent;
+      button.disabled = true;
+      button.textContent = 'Memproses…';
+
+      try {
+        const response = await fetch('../backend/api/cancel_reservation.php', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+            'X-CSRF-Token': csrfToken,
+          },
+          body: JSON.stringify({ reservation_id: reservationId }),
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || !result.success) {
+          throw new Error(result.message || 'Reservasi gagal dibatalkan.');
+        }
+
+        showActionNotice(result.message || 'Reservasi dibatalkan dan status refund diperbarui.');
+        window.setTimeout(() => window.location.reload(), 1100);
+      } catch (error) {
+        button.disabled = false;
+        button.textContent = originalLabel;
+        showActionNotice(error.message || 'Reservasi gagal dibatalkan.', true);
+      }
+    });
+  });
+
   if (!dialog || !form || !dateInput || !slotSelect || !submitButton || !message) return;
 
   const showMessage = (text, isError = false) => {
