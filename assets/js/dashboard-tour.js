@@ -120,19 +120,12 @@
             }
         }
 
-        function getReservationDetailsTarget() {
-            return (
-                document.querySelector('#reservasi-container article') ||
-                document.getElementById('tour-reservation-details')
-            );
-        }
-
         function buildSteps() {
-            const hasReservationCard = Boolean(
-                document.querySelector('#reservasi-container article')
-            );
+            const firstReservationCard = document.querySelector('#reservasi-container article');
+            const reservationDetailsTarget =
+                firstReservationCard || document.getElementById('tour-reservation-details');
 
-            const reservationDetailsDescription = hasReservationCard
+            const reservationDetailsDescription = firstReservationCard
                 ? 'Setiap kartu reservasi menampilkan informasi jadwal kunjungan, layanan tambahan, status pembayaran, serta tombol <strong>Detail</strong> untuk melihat rincian lengkap reservasi Anda.'
                 : 'Di bagian ini, kartu reservasi Anda akan muncul lengkap dengan informasi jadwal kunjungan, layanan tambahan, status pembayaran, dan tombol <strong>Detail</strong> untuk melihat rinciannya.';
 
@@ -173,7 +166,7 @@
                     },
                 },
                 {
-                    element: getReservationDetailsTarget,
+                    element: reservationDetailsTarget || '#tour-reservation-details',
                     popover: {
                         title: 'Detail Reservasi',
                         description: reservationDetailsDescription,
@@ -202,6 +195,7 @@
             }
 
             closeAccountDropdownIfOpen();
+            document.documentElement.classList.add('pemon-tour-running');
 
             const steps = buildSteps();
 
@@ -215,7 +209,7 @@
                 allowClose: true,
                 allowKeyboardControl: true,
                 disableActiveInteraction: true,
-                smoothScroll: true,
+                smoothScroll: false,
                 stagePadding: 8,
                 stageRadius: 14,
                 overlayColor: '#0d3b36',
@@ -253,6 +247,7 @@
                 },
                 onDestroyed: () => {
                     activeDriver = null;
+                    document.documentElement.classList.remove('pemon-tour-running');
                     if (persistOnExit || !completionSaved) {
                         saveTourCompletion();
                     }

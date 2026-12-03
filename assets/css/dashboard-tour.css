@@ -1,5 +1,9 @@
 /* Pemon Barbershop Dashboard Onboarding Tour Styles */
 
+html.pemon-tour-running {
+  scroll-behavior: auto !important;
+}
+
 .dashboard-tour-help-btn {
   display: inline-flex;
   align-items: center;
