@@ -2,6 +2,17 @@ body {
   font-family: 'Plus Jakarta Sans', sans-serif;
 }
 
+.admin-management-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 1280px) {
+  .admin-management-grid {
+    grid-template-columns: minmax(320px, 390px) minmax(0, 1fr);
+  }
+}
+
 @media print {
   #admin-sidebar,
   #admin-topbar,

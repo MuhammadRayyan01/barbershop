@@ -66,6 +66,18 @@ if ($requestMethod === 'POST') {
                 throw new InvalidArgumentException('Layanan tidak dapat dihapus permanen karena layanan tambahannya masih tercatat pada riwayat reservasi.');
             }
 
+            $addHoldCountStmt = $pdo->prepare('SELECT COUNT(*) FROM booking_hold bh JOIN additional_service ads ON ads.additional_service_id = bh.additional_service_id WHERE ads.service_id = :id');
+            $addHoldCountStmt->execute(['id' => $serviceId]);
+            if ((int) $addHoldCountStmt->fetchColumn() > 0) {
+                throw new InvalidArgumentException('Layanan tidak dapat dihapus permanen karena layanan tambahannya masih tercatat pada riwayat booking.');
+            }
+
+            $addRasCountStmt = $pdo->prepare('SELECT COUNT(*) FROM reservation_additional_services ras JOIN additional_service ads ON ads.additional_service_id = ras.additional_service_id WHERE ads.service_id = :id');
+            $addRasCountStmt->execute(['id' => $serviceId]);
+            if ((int) $addRasCountStmt->fetchColumn() > 0) {
+                throw new InvalidArgumentException('Layanan tidak dapat dihapus permanen karena layanan tambahannya masih tercatat pada detail reservasi.');
+            }
+
             $delAddStmt = $pdo->prepare('DELETE FROM additional_service WHERE service_id = :id');
             $delAddStmt->execute(['id' => $serviceId]);
 
@@ -121,18 +133,36 @@ if ($requestMethod === 'POST') {
 $services = [];
 $inactiveServices = [];
 try {
+    $additionalCountsJoin = "
+        LEFT JOIN (
+            SELECT service_id,
+                   COUNT(*) AS additional_total_count,
+                   COUNT(*) FILTER (WHERE status = 'active') AS additional_active_count
+            FROM additional_service
+            GROUP BY service_id
+        ) ads_counts ON ads_counts.service_id = s.service_id
+    ";
     if ($query === '') {
-        $stmt = $pdo->query("SELECT service_id, service_name, description, price, duration_minutes, status FROM service WHERE status IN ('active', 'inactive') ORDER BY service_name");
+        $stmt = $pdo->query("SELECT s.service_id, s.service_name, s.description, s.price, s.duration_minutes, s.status,
+                COALESCE(ads_counts.additional_total_count, 0) AS additional_total_count,
+                COALESCE(ads_counts.additional_active_count, 0) AS additional_active_count
+            FROM service s
+            {$additionalCountsJoin}
+            WHERE s.status IN ('active', 'inactive')
+            ORDER BY s.service_name");
     } else {
-        $stmt = $pdo->prepare("SELECT service_id, service_name, description, price, duration_minutes, status
-            FROM service
-            WHERE status IN ('active', 'inactive')
+        $stmt = $pdo->prepare("SELECT s.service_id, s.service_name, s.description, s.price, s.duration_minutes, s.status,
+                COALESCE(ads_counts.additional_total_count, 0) AS additional_total_count,
+                COALESCE(ads_counts.additional_active_count, 0) AS additional_active_count
+            FROM service s
+            {$additionalCountsJoin}
+            WHERE s.status IN ('active', 'inactive')
               AND (
-                to_tsvector('simple', COALESCE(service_name, '') || ' ' || COALESCE(description, '')) @@ websearch_to_tsquery('simple', :search_query)
-                OR service_name ILIKE :partial_name
-                OR COALESCE(description, '') ILIKE :partial_description
+                to_tsvector('simple', COALESCE(s.service_name, '') || ' ' || COALESCE(s.description, '')) @@ websearch_to_tsquery('simple', :search_query)
+                OR s.service_name ILIKE :partial_name
+                OR COALESCE(s.description, '') ILIKE :partial_description
               )
-            ORDER BY service_name");
+            ORDER BY s.service_name");
         $stmt->execute([
             'search_query' => $query,
             'partial_name' => '%' . $query . '%',
@@ -191,7 +221,7 @@ $adminPageScript = '../assets/js/admin-services.js';
         <span class="rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800"><?= count($services) ?> aktif</span>
       </div>
       <div class="overflow-x-auto">
-        <table class="w-full text-sm min-w-[900px]">
+        <table class="w-full text-sm min-w-[980px]">
           <thead class="bg-indigo-50/60 text-[11px] tracking-wider text-slate-500 uppercase">
             <tr>
               <th class="text-left font-semibold px-4 py-3">Service Name</th>
@@ -212,8 +242,9 @@ $adminPageScript = '../assets/js/admin-services.js';
                 <td class="px-4 py-5 text-right font-bold whitespace-nowrap service-price">Rp <?= number_format((float) $service['price'], 0, ',', '.') ?></td>
                 <td class="px-4 py-5">
                   <div class="flex items-center justify-end gap-2">
-                    <button type="button" data-act="edit" data-id="<?= (int) $service['service_id'] ?>" data-name="<?= $escape($service['service_name']) ?>" data-price="<?= $escape($service['price']) ?>" data-description="<?= $escape($service['description'] ?? '') ?>" data-duration="<?= (int) $service['duration_minutes'] ?>" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-100 text-emerald-900 text-xs font-semibold hover:bg-emerald-200"><span class="material-symbols-outlined text-[16px]">edit</span>Update</button>
-                    <button type="button" data-act="deactivate" data-id="<?= (int) $service['service_id'] ?>" data-name="<?= $escape($service['service_name']) ?>" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 text-amber-800 text-xs font-semibold hover:bg-amber-100"><span class="material-symbols-outlined text-[16px]">inventory_2</span>Nonaktifkan</button>
+                    <button type="button" data-act="additional" data-id="<?= (int) $service['service_id'] ?>" data-name="<?= $escape($service['service_name']) ?>" data-status="active" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 text-slate-700 text-xs font-semibold hover:bg-indigo-100 whitespace-nowrap"><span class="material-symbols-outlined text-[16px]">playlist_add</span><span>Tambahan</span><span data-additional-badge="<?= (int) $service['service_id'] ?>" class="rounded-full bg-white px-1.5 py-0.5 text-[10px] font-bold text-[#0d3b36]"><?= (int) $service['additional_total_count'] ?></span></button>
+                    <button type="button" data-act="edit" data-id="<?= (int) $service['service_id'] ?>" data-name="<?= $escape($service['service_name']) ?>" data-price="<?= $escape($service['price']) ?>" data-description="<?= $escape($service['description'] ?? '') ?>" data-duration="<?= (int) $service['duration_minutes'] ?>" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-100 text-emerald-900 text-xs font-semibold hover:bg-emerald-200 whitespace-nowrap"><span class="material-symbols-outlined text-[16px]">edit</span>Update</button>
+                    <button type="button" data-act="deactivate" data-id="<?= (int) $service['service_id'] ?>" data-name="<?= $escape($service['service_name']) ?>" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 text-amber-800 text-xs font-semibold hover:bg-amber-100 whitespace-nowrap"><span class="material-symbols-outlined text-[16px]">inventory_2</span>Nonaktifkan</button>
                   </div>
                 </td>
               </tr>
@@ -232,7 +263,7 @@ $adminPageScript = '../assets/js/admin-services.js';
         <span class="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600"><?= count($inactiveServices) ?> tidak aktif</span>
       </div>
       <div class="overflow-x-auto">
-        <table class="w-full text-sm min-w-[900px]">
+        <table class="w-full text-sm min-w-[980px]">
           <thead class="bg-slate-50 text-[11px] tracking-wider text-slate-500 uppercase">
             <tr>
               <th class="text-left font-semibold px-4 py-3">Service Name</th>
@@ -256,8 +287,9 @@ $adminPageScript = '../assets/js/admin-services.js';
                 <td class="px-4 py-5 text-right font-semibold whitespace-nowrap text-slate-600">Rp <?= number_format((float) $service['price'], 0, ',', '.') ?></td>
                 <td class="px-4 py-5">
                   <div class="flex items-center justify-end gap-2">
-                    <button type="button" data-act="activate" data-id="<?= (int) $service['service_id'] ?>" data-name="<?= $escape($service['service_name']) ?>" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-900 text-xs font-semibold hover:bg-emerald-100"><span class="material-symbols-outlined text-[16px]">check_circle</span>Aktifkan</button>
-                    <button type="button" data-act="delete" data-id="<?= (int) $service['service_id'] ?>" data-name="<?= $escape($service['service_name']) ?>" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-50 text-red-700 text-xs font-semibold hover:bg-red-100"><span class="material-symbols-outlined text-[16px]">delete</span>Hapus</button>
+                    <button type="button" data-act="additional" data-id="<?= (int) $service['service_id'] ?>" data-name="<?= $escape($service['service_name']) ?>" data-status="inactive" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 text-slate-700 text-xs font-semibold hover:bg-indigo-100 whitespace-nowrap"><span class="material-symbols-outlined text-[16px]">playlist_add</span><span>Tambahan</span><span data-additional-badge="<?= (int) $service['service_id'] ?>" class="rounded-full bg-white px-1.5 py-0.5 text-[10px] font-bold text-[#0d3b36]"><?= (int) $service['additional_total_count'] ?></span></button>
+                    <button type="button" data-act="activate" data-id="<?= (int) $service['service_id'] ?>" data-name="<?= $escape($service['service_name']) ?>" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-900 text-xs font-semibold hover:bg-emerald-100 whitespace-nowrap"><span class="material-symbols-outlined text-[16px]">check_circle</span>Aktifkan</button>
+                    <button type="button" data-act="delete" data-id="<?= (int) $service['service_id'] ?>" data-name="<?= $escape($service['service_name']) ?>" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-50 text-red-700 text-xs font-semibold hover:bg-red-100 whitespace-nowrap"><span class="material-symbols-outlined text-[16px]">delete</span>Hapus</button>
                   </div>
                 </td>
               </tr>
@@ -313,6 +345,86 @@ $adminPageScript = '../assets/js/admin-services.js';
         <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#0d3b36] hover:bg-[#082724] text-white text-sm font-bold">Update</button>
       </div>
     </form>
+  </div>
+
+  <div id="additional-services-modal" data-csrf-token="<?= $escape($csrfToken) ?>" class="modal hidden fixed inset-0 z-50 items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+    <section class="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="flex items-start justify-between gap-4 px-6 py-4 bg-indigo-50/60 border-b border-slate-100">
+        <div>
+          <h3 class="font-bold text-lg flex items-center gap-2">
+            <span class="material-symbols-outlined">playlist_add</span>
+            <span>Layanan Tambahan</span>
+          </h3>
+          <div class="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-600">
+            <span>Layanan utama: <strong id="additional-parent-name" class="text-slate-900">-</strong></span>
+            <span id="additional-parent-status" class="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">Aktif</span>
+          </div>
+        </div>
+        <button type="button" data-close-modal class="p-1 rounded-lg hover:bg-white/70" aria-label="Tutup">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <div class="px-6 py-5 space-y-5 overflow-y-auto">
+        <div id="additional-feedback" class="hidden rounded-xl px-4 py-3 text-sm" role="status" aria-live="polite"></div>
+
+        <form id="additional-form" class="rounded-2xl border border-slate-200 bg-[#f8f8fd] p-4 space-y-4" novalidate>
+          <input type="hidden" id="add-svc-parent-id" value="">
+          <input type="hidden" id="add-svc-edit-id" value="">
+          <div class="flex items-center justify-between gap-2">
+            <h4 id="additional-form-title" class="text-sm font-bold text-slate-900">Tambah Layanan Tambahan</h4>
+            <button type="button" id="add-svc-cancel-edit" class="hidden text-xs font-semibold text-slate-500 hover:text-slate-800">Batal edit</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <div class="flex justify-between items-center mb-1.5">
+                <label for="add-svc-name" class="text-xs font-semibold text-slate-700">Nama layanan tambahan</label>
+                <span class="text-[10px] text-slate-400">Huruf &amp; spasi</span>
+              </div>
+              <input id="add-svc-name" type="text" maxlength="255" placeholder="Contoh: Hot Towel" class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#0d3b36]/30">
+            </div>
+            <div>
+              <div class="flex justify-between items-center mb-1.5">
+                <label for="add-svc-price" class="text-xs font-semibold text-slate-700">Harga</label>
+                <span class="text-[10px] text-emerald-700 font-semibold">IDR</span>
+              </div>
+              <div class="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 focus-within:ring-2 focus-within:ring-[#0d3b36]/30">
+                <span class="text-xs text-slate-500">Rp</span>
+                <input id="add-svc-price" type="text" inputmode="numeric" placeholder="0" class="w-full bg-transparent text-sm outline-none">
+              </div>
+            </div>
+          </div>
+          <div class="flex justify-end">
+            <button type="submit" id="add-svc-submit" class="inline-flex items-center gap-1.5 rounded-xl bg-[#0d3b36] hover:bg-[#082724] px-4 py-2 text-xs font-bold text-white disabled:opacity-60 disabled:cursor-not-allowed">
+              <span class="material-symbols-outlined text-[16px]">add</span>
+              <span id="add-svc-submit-label">Simpan Tambahan</span>
+            </button>
+          </div>
+        </form>
+
+        <div class="space-y-4">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-2.5">
+              <h4 class="text-sm font-bold text-slate-900">Layanan Tambahan Aktif</h4>
+              <span id="additional-active-count" class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">0 aktif</span>
+            </div>
+            <div id="additional-active-list" class="space-y-2"></div>
+          </div>
+
+          <div class="border-t border-slate-100 pt-4">
+            <div class="flex items-center justify-between gap-2 mb-2.5">
+              <h4 class="text-sm font-bold text-slate-700">Layanan Tambahan Tidak Aktif</h4>
+              <span id="additional-inactive-count" class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">0 tidak aktif</span>
+            </div>
+            <div id="additional-inactive-list" class="space-y-2"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-6 py-3.5 border-t border-slate-100 flex justify-end">
+        <button type="button" data-close-modal class="px-5 py-2 rounded-xl bg-slate-100 text-sm font-semibold text-slate-600 hover:bg-slate-200">Tutup</button>
+      </div>
+    </section>
   </div>
 
   <form id="service-action-form" method="post" action="services.php" class="hidden">

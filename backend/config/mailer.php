@@ -54,7 +54,7 @@ function sendApplicationEmail(string $recipient, string $subject, string $body):
 
         $encodedSubject = '=?UTF-8?B?' . base64_encode($subject) . '?=';
         $encodedName = '=?UTF-8?B?' . base64_encode($fromName) . '?=';
-        $message = implode("\r\n", [
+        $message = implode("\n", [
             'Date: ' . date(DATE_RFC2822),
             'From: ' . $encodedName . ' <' . $from . '>',
             'To: <' . $recipient . '>',

@@ -557,7 +557,8 @@ if ($action === 'create_hold') {
                     additional_service_price
                  FROM additional_service
                  WHERE additional_service_id = :addon_id
-                   AND service_id = :service_id"
+                   AND service_id = :service_id
+                   AND status = 'active'"
             );
 
             $addonStmt->execute([

@@ -1,6 +1,8 @@
 {
   "scripts": {
+    "bundle:assets": "node ./scripts/bundle-assets.js",
     "build:css": "tailwindcss -c tailwind.config.js -i ./assets/css/tailwind.input.css -o ./assets/css/tailwind.css && node ./scripts/clean-css.js",
+    "build:assets": "npm run bundle:assets && npm run build:css",
     "watch:css": "tailwindcss -c tailwind.config.js -i ./assets/css/tailwind.input.css -o ./assets/css/tailwind.css --watch"
   },
   "devDependencies": {
