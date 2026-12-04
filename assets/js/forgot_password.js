@@ -15,10 +15,19 @@ document.addEventListener('DOMContentLoaded', () => {
         const mode = form.dataset.mode;
         const payload = { action: mode, csrf_token: form.dataset.csrfToken };
         if (mode === 'request') {
-            payload.email = document.getElementById('email').value.trim();
+            const email = document.getElementById('email').value.trim();
+            if (!email) {
+                showMessage('Masukkan alamat email yang terdaftar.', false);
+                return;
+            }
+            payload.email = email;
         } else {
             payload.token = form.elements.token.value;
             payload.password = document.getElementById('new-password').value;
+            if (payload.password.length < 12 || payload.password.length > 72) {
+                showMessage('Kata sandi harus terdiri dari 12 sampai 72 karakter.', false);
+                return;
+            }
             if (payload.password !== document.getElementById('confirm-password').value) {
                 showMessage('Konfirmasi kata sandi tidak cocok.', false);
                 return;
@@ -39,7 +48,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 credentials: 'same-origin',
                 body: JSON.stringify(payload)
             });
-            const result = await response.json();
+            const result = await response.json().catch(() => ({}));
             if (!response.ok || !result.success) throw new Error(result.message || 'Permintaan gagal. Coba lagi.');
             showMessage(result.message, true);
             if (result.redirect) {

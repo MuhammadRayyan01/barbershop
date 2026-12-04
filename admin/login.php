@@ -26,7 +26,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $loginError = 'Username dan password wajib diisi.';
     } else {
         try {
-            $stmt = $pdo->prepare('SELECT admin_id, username, email, full_name, password_hash FROM admin WHERE username = :username OR email = :email LIMIT 1');
+            $stmt = $pdo->prepare('SELECT admin_id, username, email, full_name, password_hash FROM admin WHERE LOWER(username) = LOWER(:username) OR LOWER(email) = LOWER(:email) LIMIT 1');
             $stmt->execute(['username' => $username, 'email' => $username]);
             $admin = $stmt->fetch(PDO::FETCH_ASSOC);
             if (!$admin || !password_verify($password, $admin['password_hash'])) {
@@ -55,8 +55,6 @@ $escape = static fn($value): string => htmlspecialchars((string) $value, ENT_QUO
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Admin Login | Pemon Barbershop</title>
   <link rel="stylesheet" href="../assets/css/tailwind.css">
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet">
   <style>body { font-family: 'Plus Jakarta Sans', sans-serif; }</style>
 </head>
 <body class="min-h-screen bg-[#f8f8fd] text-slate-900 flex flex-col items-center justify-center p-6">
@@ -87,7 +85,10 @@ $escape = static fn($value): string => htmlspecialchars((string) $value, ENT_QUO
       </div>
 
       <div>
-        <label for="password" class="text-sm font-semibold block mb-2">Password</label>
+        <div class="flex justify-between items-center mb-2">
+          <label for="password" class="text-sm font-semibold">Password</label>
+          <a href="forgot-password.php" class="text-xs font-semibold text-[#0d3b36] hover:underline">Lupa password?</a>
+        </div>
         <div class="flex items-center gap-3 bg-[#f8f8fd] rounded-xl px-4 py-3 focus-within:ring-2 focus-within:ring-[#0d3b36]/40">
           <span class="material-symbols-outlined text-[20px] text-slate-500">lock</span>
           <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Masukkan password"

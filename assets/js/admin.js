@@ -27,11 +27,18 @@ function openModal(id) {
   m.classList.add('flex');
 }
 
+let confirmModalResolve = null;
+
 function closeModal(id) {
   const m = document.getElementById(id);
   if (!m) return;
   m.classList.add('hidden');
   m.classList.remove('flex');
+  if (id === 'confirm-modal' && confirmModalResolve) {
+    const resolvePending = confirmModalResolve;
+    confirmModalResolve = null;
+    resolvePending(false);
+  }
 }
 
 document.addEventListener('click', e => {
@@ -50,6 +57,11 @@ document.addEventListener('keydown', e => {
 
 function confirmDialog({ title, message, okLabel = 'Ya, Lanjutkan', danger = false }) {
   return new Promise(resolve => {
+    if (confirmModalResolve) {
+      const previous = confirmModalResolve;
+      confirmModalResolve = null;
+      previous(false);
+    }
     let box = document.getElementById('confirm-modal');
     if (!box) {
       box = document.createElement('div');
@@ -62,12 +74,17 @@ function confirmDialog({ title, message, okLabel = 'Ya, Lanjutkan', danger = fal
         <h3 class="text-lg font-bold text-slate-900">${esc(title)}</h3>
         <p class="text-sm text-slate-500 mt-2">${esc(message)}</p>
         <div class="flex justify-end gap-2 mt-6">
-          <button id="confirm-cancel" class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200">Batal</button>
-          <button id="confirm-ok" class="px-4 py-2 rounded-xl text-sm font-semibold text-white ${danger ? 'bg-red-600 hover:bg-red-700' : 'bg-[#0d3b36] hover:bg-[#082724]'}">${esc(okLabel)}</button>
+          <button id="confirm-cancel" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200">Batal</button>
+          <button id="confirm-ok" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold text-white ${danger ? 'bg-red-600 hover:bg-red-700' : 'bg-[#0d3b36] hover:bg-[#082724]'}">${esc(okLabel)}</button>
         </div>
       </div>`;
+    const done = v => {
+      confirmModalResolve = null;
+      closeModal('confirm-modal');
+      resolve(v);
+    };
+    confirmModalResolve = resolve;
     openModal('confirm-modal');
-    const done = v => { closeModal('confirm-modal'); resolve(v); };
     box.querySelector('#confirm-ok').onclick = () => done(true);
     box.querySelector('#confirm-cancel').onclick = () => done(false);
   });
