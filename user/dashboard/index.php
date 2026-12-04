@@ -19,11 +19,11 @@ $userActivePage = 'dashboard';
 $userAssetPrefix = '../../';
 $userBodyClass = 'bg-[#f4f7f5] text-[#0d3b36] font-sans min-h-screen flex flex-col justify-between p-6';
 $userPageStyles = [
-    'https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.css',
+    '../../assets/vendor/driver.js/driver.css',
     '../../assets/css/dashboard-tour.css',
 ];
 $userPageScripts = [
-    'https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.js.iife.js',
+    '../../assets/vendor/driver.js/driver.js.iife.js',
     '../../assets/js/dashboard.js',
     '../../assets/js/dashboard-tour.js',
 ];

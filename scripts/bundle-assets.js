@@ -7,6 +7,7 @@ const path = require('node:path');
 const ROOT = path.resolve(__dirname, '..');
 const FONTS_DIR = path.join(ROOT, 'assets', 'fonts');
 const IMG_DIR = path.join(ROOT, 'assets', 'img');
+const DRIVER_DIR = path.join(ROOT, 'assets', 'vendor', 'driver.js');
 const FONTS_CSS_PATH = path.join(ROOT, 'assets', 'css', 'fonts.css');
 
 const USER_AGENT =
@@ -29,6 +30,17 @@ const FONT_SHEETS = [
 
 const HERO_IMAGE_URL =
   'https://lh3.googleusercontent.com/aida-public/AB6AXuB8Tf3Mg_yjXNRefjUlalyweYUYwunyj57MO9xO5fjieg6Rf3kt0cCpMDM5a0Ym9-3UOQeUcAoMbyABUD9HfTCWArme0eFAT_E1cIJw1lH5_nMJxsmWuLDcIci6IxOwCAh0lRaQqhisCt8DIHCr7axY9PsJfakFmEpf_CQ5YdJfIi0GnFVc5y-YqlpbhPHuFcepBLUpDubaCv6cxpZnORHpbVILnZ_gPBrOSz2NUms';
+
+const DRIVER_ASSETS = [
+  {
+    filename: 'driver.css',
+    url: 'https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.css',
+  },
+  {
+    filename: 'driver.js.iife.js',
+    url: 'https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.js.iife.js',
+  },
+];
 
 async function fetchBuffer(url) {
   const res = await fetch(url, {
@@ -95,9 +107,20 @@ async function bundleHeroImage() {
   console.log(`Downloaded ${path.relative(ROOT, targetPath)} (${(buffer.length / 1024).toFixed(1)} KB, ${contentType})`);
 }
 
+async function bundleDriverJs() {
+  fs.mkdirSync(DRIVER_DIR, { recursive: true });
+  for (const asset of DRIVER_ASSETS) {
+    const { buffer } = await fetchBuffer(asset.url);
+    const targetPath = path.join(DRIVER_DIR, asset.filename);
+    fs.writeFileSync(targetPath, buffer);
+    console.log(`Downloaded ${path.relative(ROOT, targetPath)} (${(buffer.length / 1024).toFixed(1)} KB)`);
+  }
+}
+
 async function main() {
   await bundleFonts();
   await bundleHeroImage();
+  await bundleDriverJs();
 }
 
 main().catch((error) => {
