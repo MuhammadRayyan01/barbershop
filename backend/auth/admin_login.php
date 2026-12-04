@@ -22,7 +22,7 @@ try {
     $stmt = $pdo->prepare(
         'SELECT admin_id, username, email, full_name, password_hash
          FROM admin
-         WHERE username = :username OR email = :email
+         WHERE LOWER(username) = LOWER(:username) OR LOWER(email) = LOWER(:email)
          LIMIT 1'
     );
     $stmt->execute(['username' => $login, 'email' => $login]);

@@ -11,9 +11,11 @@ if(($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET'){
 }
 
 try{
-    $stmt = $pdo->query('
-                            select additional_service_id, service_id, additional_service_name, additional_service_price
-                            from additional_service order by additional_service_name');
+    $stmt = $pdo->query("
+                            SELECT additional_service_id, service_id, additional_service_name, additional_service_price
+                            FROM additional_service
+                            WHERE status = 'active'
+                            ORDER BY additional_service_name");
 
                             $additionalServices = $stmt->fetchAll(PDO::FETCH_ASSOC);
 

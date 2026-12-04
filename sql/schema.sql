@@ -80,7 +80,8 @@ create table public.additional_service (
     additional_service_id serial,
     service_id integer,
     additional_service_name varchar(255) not null,
-    additional_service_price numeric(10,2) not null
+    additional_service_price numeric(10,2) not null,
+    status public.service_status default 'active' not null
 );
 
 create table public.reservation (
@@ -187,8 +188,16 @@ create table public.password_reset_tokens (
     reset_id bigserial,
     user_id integer not null,
     token_hash char(64) not null,
-    expires_at timestamp without time zone not null,
-    created_at timestamp without time zone default current_timestamp not null
+    expires_at timestamp with time zone not null,
+    created_at timestamp with time zone default current_timestamp not null
+);
+
+create table public.admin_password_reset_tokens (
+    reset_id bigserial,
+    admin_id integer not null,
+    token_hash char(64) not null,
+    expires_at timestamp with time zone not null,
+    created_at timestamp with time zone default current_timestamp not null
 );
 
 create table public.reservation_additional_services (
@@ -257,6 +266,9 @@ alter table public.invoice
 alter table public.password_reset_tokens
     add constraint password_reset_tokens_pkey primary key (reset_id);
 
+alter table public.admin_password_reset_tokens
+    add constraint admin_password_reset_tokens_pkey primary key (reset_id);
+
 alter table public.reservation_additional_services
     add constraint reservation_additional_services_pkey
     primary key (reservation_id, additional_service_id);
@@ -296,6 +308,9 @@ alter table public.invoice
 
 alter table public.password_reset_tokens
     add constraint password_reset_tokens_token_hash_key unique (token_hash);
+
+alter table public.admin_password_reset_tokens
+    add constraint admin_password_reset_tokens_token_hash_key unique (token_hash);
 
 alter table public.payment
     add constraint payment_reservation_id_key unique (reservation_id);
@@ -371,6 +386,10 @@ alter table public.additional_service
 alter table public.password_reset_tokens
     add constraint password_reset_tokens_user_id_fkey
     foreign key (user_id) references public.users(user_id) on delete cascade;
+
+alter table public.admin_password_reset_tokens
+    add constraint admin_password_reset_tokens_admin_id_fkey
+    foreign key (admin_id) references public.admin(admin_id) on delete cascade;
 
 alter table public.reservation_schedule_change
     add constraint reservation_schedule_change_admin_id_fkey
@@ -456,6 +475,9 @@ execute function public.check_category_slot_availability();
 
 -- standalone indexes
 
+create index idx_additional_service_service_status
+on public.additional_service (service_id, status);
+
 create index idx_booking_hold_expiration
 on public.booking_hold (expires_at)
 where hold_status = 'active';
@@ -468,6 +490,9 @@ on public.booking_hold (user_id, hold_status);
 
 create index idx_password_reset_tokens_user_id
 on public.password_reset_tokens (user_id);
+
+create index idx_admin_password_reset_tokens_admin_id
+on public.admin_password_reset_tokens (admin_id);
 
 create index idx_payment_transaction_reference
 on public.payment (transaction_reference);
