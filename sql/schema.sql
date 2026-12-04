@@ -31,6 +31,8 @@ create table public.users (
     password_hash varchar(255) not null,
     full_name varchar(255) not null,
     phone_number varchar(15) not null,
+    dashboard_tour_completed boolean default false not null,
+    dashboard_tour_completed_at timestamp without time zone,
     created_at timestamp without time zone default current_timestamp not null,
     updated_at timestamp without time zone default current_timestamp not null
 );
