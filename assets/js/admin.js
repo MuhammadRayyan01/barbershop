@@ -52,7 +52,13 @@ document.addEventListener('click', e => {
 });
 
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') document.querySelectorAll('.modal.flex').forEach(m => closeModal(m.id));
+  if (e.key !== 'Escape') return;
+  const confirmModal = document.getElementById('confirm-modal');
+  if (confirmModal && confirmModal.classList.contains('flex')) {
+    closeModal('confirm-modal');
+    return;
+  }
+  document.querySelectorAll('.modal.flex').forEach(m => closeModal(m.id));
 });
 
 function confirmDialog({ title, message, okLabel = 'Ya, Lanjutkan', danger = false }) {

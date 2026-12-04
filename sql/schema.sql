@@ -78,7 +78,8 @@ create table public.additional_service (
     additional_service_id serial,
     service_id integer,
     additional_service_name varchar(255) not null,
-    additional_service_price numeric(10,2) not null
+    additional_service_price numeric(10,2) not null,
+    status public.service_status default 'active' not null
 );
 
 create table public.reservation (
@@ -471,6 +472,9 @@ when (new.reservation_status = 'active')
 execute function public.check_category_slot_availability();
 
 -- standalone indexes
+
+create index idx_additional_service_service_status
+on public.additional_service (service_id, status);
 
 create index idx_booking_hold_expiration
 on public.booking_hold (expires_at)
