@@ -43,7 +43,6 @@ $headerNavLink = static function (string $key, string $label, string $url) use (
   <?php endif; ?>
   <title><?= $headerEscape($headerTitle) ?></title>
   <link rel="stylesheet" href="<?= $headerEscape($assetPrefix . 'assets/css/tailwind.css') ?>">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0">
   <!-- Shared account JavaScript: dropdown, profile popup, logout popup -->
   <script src="<?= $headerEscape($assetPrefix . 'assets/js/app.js') ?>" defer></script>
 </head>
