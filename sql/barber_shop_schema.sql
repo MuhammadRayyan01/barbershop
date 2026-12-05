@@ -413,7 +413,7 @@ CREATE TABLE public.service (
     created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     category character varying(20) DEFAULT 'regular'::character varying NOT NULL,
-    CONSTRAINT check_service_duration_minutes CHECK (((duration_minutes >= 15) AND (duration_minutes <= 240))),
+    CONSTRAINT check_service_duration_minutes CHECK (((duration_minutes >= 15) AND (duration_minutes <= 60))),
     CONSTRAINT service_category_check CHECK (((category)::text = ANY (ARRAY[('premium'::character varying)::text, ('regular'::character varying)::text])))
 );
 

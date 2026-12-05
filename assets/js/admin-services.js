@@ -24,7 +24,7 @@ const additionalInactiveList = document.getElementById('additional-inactive-list
 const additionalActiveCount = document.getElementById('additional-active-count');
 const additionalInactiveCount = document.getElementById('additional-inactive-count');
 
-const SERVICE_NAME_PATTERN = /^[\p{L}]+(?:\s+[\p{L}]+)*$/u;
+const SERVICE_NAME_PATTERN = /^[^\p{C}]+$/u;
 
 let currentAdditionalServiceId = 0;
 let currentAdditionalCsrfToken = additionalModal?.dataset.csrfToken || '';
@@ -401,8 +401,8 @@ if (additionalForm) {
     const rawPrice = String(addPriceInput?.value || '').replace(/\D/g, '');
     const editId = Number(addEditIdInput?.value || 0);
 
-    if (!name || !SERVICE_NAME_PATTERN.test(name)) {
-      showAdditionalFeedback('Nama layanan tambahan hanya boleh berisi huruf dan spasi (tanpa angka atau simbol).', false);
+    if (!name || name.length > 255 || !SERVICE_NAME_PATTERN.test(name)) {
+      showAdditionalFeedback('Nama layanan tambahan wajib diisi dan maksimal 255 karakter.', false);
       addNameInput?.focus();
       return;
     }
@@ -443,15 +443,15 @@ serviceForm.addEventListener('submit', event => {
   const price = digitsOnly(document.getElementById('f-price').value);
   const duration = Number(document.getElementById('f-duration').value);
   const errorBox = document.getElementById('f-error');
-  if (!name || !SERVICE_NAME_PATTERN.test(name)) {
+  if (!name || name.length > 255 || !SERVICE_NAME_PATTERN.test(name)) {
     event.preventDefault();
-    errorBox.textContent = 'Nama layanan hanya boleh berisi huruf dan spasi (tanpa angka atau simbol).';
+    errorBox.textContent = 'Nama layanan wajib diisi dan maksimal 255 karakter.';
     errorBox.classList.remove('hidden');
     return;
   }
-  if (!price || !Number.isInteger(duration) || duration < 15 || duration > 240) {
+  if (!price || !Number.isInteger(duration) || duration < 15 || duration > 60) {
     event.preventDefault();
-    errorBox.textContent = 'Nama, harga, dan durasi layanan harus valid (15–240 menit).';
+    errorBox.textContent = 'Nama, harga, dan durasi layanan harus valid (15–60 menit).';
     errorBox.classList.remove('hidden');
     return;
   }
