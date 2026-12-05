@@ -100,8 +100,8 @@ if ($requestMethod === 'POST') {
         if ($name === '' || strlen($name) > 255 || preg_match('/^[\p{L}]+(?:\s+[\p{L}]+)*$/u', $name) !== 1) {
             throw new InvalidArgumentException('Nama layanan hanya boleh berisi huruf dan spasi (tanpa angka atau simbol).');
         }
-        if (!$serviceId || $serviceId < 1 || $priceText === '' || (float) $priceText > 99999999.99 || strlen($description) > 10000 || $durationMinutes === false || $durationMinutes < 15 || $durationMinutes > 240) {
-            throw new InvalidArgumentException('Periksa kembali nama, harga, deskripsi, dan durasi (15–240 menit).');
+        if (!$serviceId || $serviceId < 1 || $priceText === '' || (float) $priceText > 99999999.99 || strlen($description) > 10000 || $durationMinutes === false || $durationMinutes < 15 || $durationMinutes > 60) {
+            throw new InvalidArgumentException('Periksa kembali nama, harga, deskripsi, dan durasi (15–60 menit).');
         }
 
         $stmt = $pdo->prepare("UPDATE service SET service_name = :name, description = :description, price = :price, duration_minutes = :duration_minutes, updated_at = CURRENT_TIMESTAMP WHERE service_id = :id AND status = 'active' RETURNING service_id");
@@ -327,10 +327,10 @@ $adminPageScript = '../assets/js/admin-services.js';
           </div>
         </div>
         <div>
-          <div class="flex justify-between mb-2"><label for="f-duration" class="text-sm font-semibold">Durasi layanan</label><span class="text-[11px] text-slate-400">15–240 menit</span></div>
+          <div class="flex justify-between mb-2"><label for="f-duration" class="text-sm font-semibold">Durasi layanan</label><span class="text-[11px] text-slate-400">15–60 menit</span></div>
           <div class="flex items-center gap-3 bg-[#f8f8fd] border border-slate-100 rounded-xl px-4 py-3 focus-within:ring-2 focus-within:ring-[#0d3b36]/40">
             <span class="material-symbols-outlined text-[20px] text-slate-500">schedule</span>
-            <input id="f-duration" name="duration_minutes" type="number" min="15" max="240" step="5" value="<?= $escape($editData['duration_minutes']) ?>" required class="w-full bg-transparent outline-none text-sm">
+            <input id="f-duration" name="duration_minutes" type="number" min="15" max="60" step="5" value="<?= $escape($editData['duration_minutes']) ?>" required class="w-full bg-transparent outline-none text-sm">
             <span class="text-sm text-slate-500">menit</span>
           </div>
         </div>

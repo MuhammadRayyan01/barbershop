@@ -54,8 +54,8 @@ $newStatus = $data['status'] ?? 'active';
 if ($name === '' || strlen($name) > 255 || preg_match('/^[\p{L}]+(?:\s+[\p{L}]+)*$/u', $name) !== 1) {
     jsonResponse(422, ['success' => false, 'message' => 'Nama layanan hanya boleh berisi huruf dan spasi (tanpa angka atau simbol).']);
 }
-if (!is_numeric($priceInput) || (float) $priceInput < 0 || (float) $priceInput > 99999999.99 || strlen($description) > 10000 || $durationMinutes === false || $durationMinutes < 15 || $durationMinutes > 240) {
-    jsonResponse(422, ['success' => false, 'message' => 'Provide a valid name, description, price, and duration between 15 and 240 minutes.']);
+if (!is_numeric($priceInput) || (float) $priceInput < 0 || (float) $priceInput > 99999999.99 || strlen($description) > 10000 || $durationMinutes === false || $durationMinutes < 15 || $durationMinutes > 60) {
+    jsonResponse(422, ['success' => false, 'message' => 'Provide a valid name, description, price, and duration between 15 and 60 minutes.']);
 }
 if ($method === 'POST' && !in_array($newStatus, ['active', 'inactive'], true)) {
     jsonResponse(422, ['success' => false, 'message' => 'Service status must be active or inactive.']);

@@ -77,8 +77,8 @@ if ($requestMethod === 'POST') {
         $validServiceName = $formData['service_name'] !== '' && strlen($formData['service_name']) <= 255 && preg_match('/^[\p{L}]+(?:\s+[\p{L}]+)*$/u', $formData['service_name']) === 1;
         if (!$validServiceName) {
             $pageError = 'Nama layanan hanya boleh berisi huruf dan spasi (tanpa angka atau simbol).';
-        } elseif ($formData['price'] === '' || (float) $formData['price'] > 99999999.99 || strlen($formData['description']) > 10000 || $durationMinutes === false || $durationMinutes < 15 || $durationMinutes > 240 || !in_array($formData['status'], ['active', 'inactive'], true)) {
-            $pageError = 'Periksa kembali nama, harga, deskripsi, durasi (15–240 menit), dan status layanan.';
+        } elseif ($formData['price'] === '' || (float) $formData['price'] > 99999999.99 || strlen($formData['description']) > 10000 || $durationMinutes === false || $durationMinutes < 15 || $durationMinutes > 60 || !in_array($formData['status'], ['active', 'inactive'], true)) {
+            $pageError = 'Periksa kembali nama, harga, deskripsi, durasi (15–60 menit), dan status layanan.';
         } else {
             try {
                 $stmt = $pdo->prepare('INSERT INTO service (service_name, description, price, duration_minutes, status) VALUES (:name, :description, :price, :duration_minutes, :status)');
@@ -133,10 +133,10 @@ $adminPageScript = '../assets/js/admin-add-service.js';
       </div>
 
       <div>
-        <div class="flex justify-between mb-2"><label for="f-duration" class="text-sm font-semibold">Durasi layanan</label><span class="text-[11px] text-slate-400">15–240 menit</span></div>
+        <div class="flex justify-between mb-2"><label for="f-duration" class="text-sm font-semibold">Durasi layanan</label><span class="text-[11px] text-slate-400">15–60 menit</span></div>
         <div class="flex items-center gap-3 bg-[#f8f8fd] border border-slate-100 rounded-xl px-4 py-3 focus-within:ring-2 focus-within:ring-[#0d3b36]/40">
           <span class="material-symbols-outlined text-[20px] text-slate-500">schedule</span>
-          <input id="f-duration" name="duration_minutes" type="number" min="15" max="240" step="5" required value="<?= $escape($formData['duration_minutes']) ?>" class="w-full bg-transparent outline-none text-sm">
+          <input id="f-duration" name="duration_minutes" type="number" min="15" max="60" step="5" required value="<?= $escape($formData['duration_minutes']) ?>" class="w-full bg-transparent outline-none text-sm">
           <span class="text-sm text-slate-500">menit</span>
         </div>
       </div>

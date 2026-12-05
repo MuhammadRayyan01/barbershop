@@ -449,9 +449,9 @@ serviceForm.addEventListener('submit', event => {
     errorBox.classList.remove('hidden');
     return;
   }
-  if (!price || !Number.isInteger(duration) || duration < 15 || duration > 240) {
+  if (!price || !Number.isInteger(duration) || duration < 15 || duration > 60) {
     event.preventDefault();
-    errorBox.textContent = 'Nama, harga, dan durasi layanan harus valid (15–240 menit).';
+    errorBox.textContent = 'Nama, harga, dan durasi layanan harus valid (15–60 menit).';
     errorBox.classList.remove('hidden');
     return;
   }

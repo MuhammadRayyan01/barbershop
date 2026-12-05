@@ -58,7 +58,7 @@ create table public.service (
     category varchar(20) default 'regular' not null,
     duration_minutes integer default 30 not null,
     constraint check_service_duration_minutes
-        check (duration_minutes >= 15 and duration_minutes <= 240),
+        check (duration_minutes >= 15 and duration_minutes <= 60),
     constraint service_category_check
         check (category in ('premium', 'regular'))
 );
