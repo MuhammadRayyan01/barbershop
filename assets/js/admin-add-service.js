@@ -9,16 +9,16 @@ priceInput.addEventListener('input', event => {
   event.target.value = value ? value.toLocaleString('id-ID') : '';
 });
 
-const SERVICE_NAME_PATTERN = /^[\p{L}]+(?:\s+[\p{L}]+)*$/u;
+const SERVICE_NAME_PATTERN = /^[^\p{C}]+$/u;
 
 addForm.addEventListener('submit', event => {
   const name = document.getElementById('f-name').value.trim();
   const price = digitsOnly(priceInput.value);
   const duration = Number(durationInput.value);
   const errorBox = document.getElementById('f-error');
-  if (!name || !SERVICE_NAME_PATTERN.test(name)) {
+  if (!name || name.length > 255 || !SERVICE_NAME_PATTERN.test(name)) {
     event.preventDefault();
-    errorBox.textContent = 'Nama layanan hanya boleh berisi huruf dan spasi (tanpa angka atau simbol).';
+    errorBox.textContent = 'Nama layanan wajib diisi dan maksimal 255 karakter.';
     errorBox.classList.remove('hidden');
     return;
   }
@@ -38,9 +38,9 @@ if (additionalNameInput && additionalNameInput.form) {
   });
   additionalNameInput.form.addEventListener('submit', event => {
     const addName = additionalNameInput.value.trim();
-    if (!addName || !SERVICE_NAME_PATTERN.test(addName)) {
+    if (!addName || addName.length > 255 || !SERVICE_NAME_PATTERN.test(addName)) {
       event.preventDefault();
-      additionalNameInput.setCustomValidity('Nama layanan tambahan hanya boleh berisi huruf dan spasi (tanpa angka atau simbol).');
+      additionalNameInput.setCustomValidity('Nama layanan tambahan wajib diisi dan maksimal 255 karakter.');
       additionalNameInput.reportValidity();
     }
   });

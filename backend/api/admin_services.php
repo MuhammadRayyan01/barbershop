@@ -51,8 +51,9 @@ $description = trim((string) ($data['description'] ?? ''));
 $priceInput = $data['price'] ?? null;
 $durationMinutes = filter_var($data['duration_minutes'] ?? null, FILTER_VALIDATE_INT);
 $newStatus = $data['status'] ?? 'active';
-if ($name === '' || strlen($name) > 255 || preg_match('/^[\p{L}]+(?:\s+[\p{L}]+)*$/u', $name) !== 1) {
-    jsonResponse(422, ['success' => false, 'message' => 'Nama layanan hanya boleh berisi huruf dan spasi (tanpa angka atau simbol).']);
+$nameLen = function_exists('mb_strlen') ? mb_strlen($name, 'UTF-8') : strlen($name);
+if ($name === '' || $nameLen > 255 || preg_match('/^[^\p{C}]+$/u', $name) !== 1) {
+    jsonResponse(422, ['success' => false, 'message' => 'Nama layanan wajib diisi dan maksimal 255 karakter.']);
 }
 if (!is_numeric($priceInput) || (float) $priceInput < 0 || (float) $priceInput > 99999999.99 || strlen($description) > 10000 || $durationMinutes === false || $durationMinutes < 15 || $durationMinutes > 60) {
     jsonResponse(422, ['success' => false, 'message' => 'Provide a valid name, description, price, and duration between 15 and 60 minutes.']);

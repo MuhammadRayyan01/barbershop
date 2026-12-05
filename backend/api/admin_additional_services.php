@@ -93,8 +93,9 @@ try {
         if (!$serviceId || $serviceId < 1) {
             jsonResponse(422, ['success' => false, 'message' => 'Layanan utama tidak valid.']);
         }
-        if ($name === '' || strlen($name) > 255 || preg_match('/^[\p{L}]+(?:\s+[\p{L}]+)*$/u', $name) !== 1) {
-            jsonResponse(422, ['success' => false, 'message' => 'Nama layanan tambahan hanya boleh berisi huruf dan spasi (tanpa angka atau simbol).']);
+        $nameLen = function_exists('mb_strlen') ? mb_strlen($name, 'UTF-8') : strlen($name);
+        if ($name === '' || $nameLen > 255 || preg_match('/^[^\p{C}]+$/u', $name) !== 1) {
+            jsonResponse(422, ['success' => false, 'message' => 'Nama layanan tambahan wajib diisi dan maksimal 255 karakter.']);
         }
         if ($priceText === '' || (float) $priceText > 99999999.99) {
             jsonResponse(422, ['success' => false, 'message' => 'Masukkan harga layanan tambahan yang valid.']);
@@ -143,8 +144,9 @@ try {
         if (!$additionalId || $additionalId < 1) {
             jsonResponse(422, ['success' => false, 'message' => 'ID layanan tambahan tidak valid.']);
         }
-        if ($name === '' || strlen($name) > 255 || preg_match('/^[\p{L}]+(?:\s+[\p{L}]+)*$/u', $name) !== 1) {
-            jsonResponse(422, ['success' => false, 'message' => 'Nama layanan tambahan hanya boleh berisi huruf dan spasi (tanpa angka atau simbol).']);
+        $nameLen = function_exists('mb_strlen') ? mb_strlen($name, 'UTF-8') : strlen($name);
+        if ($name === '' || $nameLen > 255 || preg_match('/^[^\p{C}]+$/u', $name) !== 1) {
+            jsonResponse(422, ['success' => false, 'message' => 'Nama layanan tambahan wajib diisi dan maksimal 255 karakter.']);
         }
         if ($priceText === '' || (float) $priceText > 99999999.99) {
             jsonResponse(422, ['success' => false, 'message' => 'Masukkan harga layanan tambahan yang valid.']);
