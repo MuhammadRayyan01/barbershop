@@ -60,6 +60,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                         $update->execute(['username' => $username, 'id' => $adminId]);
                     }
                     $currentUsername = $username;
+                    $_SESSION['admin_username'] = $username;
                     $success = 'Profil admin berhasil diperbarui.';
                     session_regenerate_id(true);
                 }

@@ -35,6 +35,7 @@ try {
     session_regenerate_id(true);
     $_SESSION['admin_id'] = (int) $admin['admin_id'];
     $_SESSION['admin_name'] = $admin['full_name'];
+    $_SESSION['admin_username'] = $admin['username'];
     unset($admin['password_hash']);
 
     jsonResponse(200, ['success' => true, 'message' => 'Login berhasil.', 'data' => $admin]);

@@ -173,6 +173,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                         }
                         if ($targetAdminId === $currentAdminId) {
                             $_SESSION['admin_name'] = $editFullName;
+                            $_SESSION['admin_username'] = $editUsername;
                             if ($editPassword !== '') {
                                 session_regenerate_id(true);
                             }

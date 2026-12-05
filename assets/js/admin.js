@@ -104,7 +104,9 @@ function confirmDialog({ title, message, okLabel = 'Ya, Lanjutkan', danger = fal
 }
 
 function initAdminShell(active, crumbs) {
-  const adminName = document.getElementById('admin-sidebar').dataset.adminName || 'Admin';
+  const sidebarEl = document.getElementById('admin-sidebar');
+  const adminName = sidebarEl.dataset.adminName || 'Admin';
+  const adminUsername = sidebarEl.dataset.adminUsername || adminName;
   const nav = ADMIN_NAV.map(i => {
     const on = i.key === active;
     if (Array.isArray(i.children) && i.children.length > 0) {
@@ -181,15 +183,15 @@ function initAdminShell(active, crumbs) {
       <div class="relative">
         <button id="admin-account-btn" class="flex items-center gap-2 hover:bg-slate-50 p-1.5 rounded-xl transition-colors focus:outline-none">
           <div class="w-9 h-9 rounded-full bg-[#0d3b36] text-white flex items-center justify-center font-bold">
-            ${esc(adminName.charAt(0).toUpperCase())}
+            ${esc(adminUsername.charAt(0).toUpperCase())}
           </div>
-          <span class="text-sm font-semibold text-slate-700 hidden sm:block">Akun</span>
+          <span class="text-sm font-semibold text-slate-700 hidden sm:block">${esc(adminUsername)}</span>
         </button>
 
         <div id="admin-account-menu" class="hidden absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-lg border border-slate-100 py-2 z-50 text-sm">
           <div class="px-4 py-3 border-b border-slate-100">
             <p class="font-bold text-slate-900">Halo, ${esc(adminName)}</p>
-            <p class="text-xs text-slate-500 mt-1">Administrator</p>
+            <p class="text-xs text-slate-500 mt-1">@${esc(adminUsername)} &middot; Administrator</p>
           </div>
           <div class="py-1">
             <a href="profile.php" class="block px-4 py-2.5 text-slate-700 hover:bg-slate-50 font-medium">Edit Profil</a>

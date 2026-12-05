@@ -11,7 +11,7 @@ if (isset($_SESSION['admin_id']) && is_int($_SESSION['admin_id'])) {
         header('Location: dashboard.php');
         exit;
     }
-    unset($_SESSION['admin_id'], $_SESSION['admin_name']);
+    unset($_SESSION['admin_id'], $_SESSION['admin_name'], $_SESSION['admin_username']);
 }
 
 $csrfToken = getCsrfToken();
