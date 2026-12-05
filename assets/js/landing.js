@@ -18,7 +18,91 @@
   }).format(Number(amount) || 0);
 
   const servicesGrid = document.getElementById('services-grid');
+  const servicesActions = document.getElementById('services-actions');
+  const servicesLoadMoreBtn = document.getElementById('services-load-more');
+  const servicesLoadMoreLabel = document.getElementById('services-load-more-label');
+  const servicesLoadMoreIcon = document.getElementById('services-load-more-icon');
+  const servicesNote = document.getElementById('services-note');
+  const SERVICES_PAGE_SIZE = 3;
+
+  const createServiceCard = service => {
+    const card = document.createElement('article');
+    card.className = 'service-card';
+    const top = document.createElement('div');
+    top.className = 'service-top';
+    const duration = document.createElement('span');
+    duration.className = 'duration-chip';
+    duration.textContent = `${Number(service.duration_minutes) || 30} menit`;
+    const price = document.createElement('span');
+    price.className = 'service-price';
+    price.textContent = money(service.price);
+    top.append(duration, price);
+    const title = document.createElement('h3');
+    title.textContent = service.service_name || 'Layanan';
+    const description = document.createElement('p');
+    description.textContent = service.description || 'Detail layanan tersedia saat melakukan reservasi.';
+    const bottom = document.createElement('div');
+    bottom.className = 'service-bottom';
+    const label = document.createElement('span');
+    label.textContent = 'Harga sesuai katalog';
+    const link = document.createElement('a');
+    link.href = bookingUrl;
+    link.textContent = 'Pilih layanan →';
+    bottom.append(label, link);
+    card.append(top, title, description, bottom);
+    return card;
+  };
+
   if (servicesGrid) {
+    let allServices = [];
+    let visibleCount = SERVICES_PAGE_SIZE;
+
+    const renderServices = () => {
+      servicesGrid.replaceChildren();
+      const shownCount = Math.min(visibleCount, allServices.length);
+      allServices.slice(0, shownCount).forEach(service => {
+        servicesGrid.append(createServiceCard(service));
+      });
+
+      const remaining = allServices.length - shownCount;
+      if (servicesNote) {
+        servicesNote.textContent = `Menampilkan ${shownCount} dari ${allServices.length} layanan. Harga dan durasi berasal dari katalog layanan aktif.`;
+      }
+
+      if (servicesActions && servicesLoadMoreBtn) {
+        if (allServices.length > SERVICES_PAGE_SIZE) {
+          servicesActions.hidden = false;
+          const isExpanded = remaining <= 0;
+          servicesLoadMoreBtn.setAttribute('aria-expanded', String(isExpanded));
+          if (servicesLoadMoreLabel) {
+            servicesLoadMoreLabel.textContent = isExpanded
+              ? 'Tampilkan lebih sedikit'
+              : `Muat lebih banyak (${remaining} lainnya)`;
+          }
+          if (servicesLoadMoreIcon) {
+            servicesLoadMoreIcon.textContent = isExpanded ? 'expand_less' : 'expand_more';
+          }
+        } else {
+          servicesActions.hidden = true;
+        }
+      }
+    };
+
+    servicesLoadMoreBtn?.addEventListener('click', () => {
+      if (allServices.length <= SERVICES_PAGE_SIZE) return;
+      if (visibleCount < allServices.length) {
+        visibleCount = Math.min(visibleCount + SERVICES_PAGE_SIZE, allServices.length);
+        renderServices();
+      } else {
+        visibleCount = SERVICES_PAGE_SIZE;
+        renderServices();
+        const section = document.getElementById('layanan');
+        if (section && section.getBoundingClientRect().top < 0) {
+          section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }
+    });
+
     fetch('/backend/api/get_services.php', {headers: {'Accept': 'application/json'}})
       .then(response => {
         if (!response.ok) throw new Error('Gagal memuat layanan');
@@ -26,45 +110,23 @@
       })
       .then(result => {
         if (result.status !== 'success' || !Array.isArray(result.data)) throw new Error('Data layanan tidak valid');
-        servicesGrid.replaceChildren();
-        if (result.data.length === 0) {
+        allServices = result.data;
+        visibleCount = SERVICES_PAGE_SIZE;
+        if (allServices.length === 0) {
+          servicesGrid.replaceChildren();
+          if (servicesActions) servicesActions.hidden = true;
           const empty = document.createElement('p');
           empty.className = 'loading-card';
           empty.textContent = 'Belum ada layanan aktif.';
           servicesGrid.append(empty);
           return;
         }
-        result.data.forEach(service => {
-          const card = document.createElement('article');
-          card.className = 'service-card';
-          const top = document.createElement('div');
-          top.className = 'service-top';
-          const duration = document.createElement('span');
-          duration.className = 'duration-chip';
-          duration.textContent = `${Number(service.duration_minutes) || 30} menit`;
-          const price = document.createElement('span');
-          price.className = 'service-price';
-          price.textContent = money(service.price);
-          top.append(duration, price);
-          const title = document.createElement('h3');
-          title.textContent = service.service_name || 'Layanan';
-          const description = document.createElement('p');
-          description.textContent = service.description || 'Detail layanan tersedia saat melakukan reservasi.';
-          const bottom = document.createElement('div');
-          bottom.className = 'service-bottom';
-          const label = document.createElement('span');
-          label.textContent = 'Harga sesuai katalog';
-          const link = document.createElement('a');
-          link.href = bookingUrl;
-          link.textContent = 'Pilih layanan →';
-          bottom.append(label, link);
-          card.append(top, title, description, bottom);
-          servicesGrid.append(card);
-        });
+        renderServices();
       })
       .catch(error => {
         console.error('Landing services error:', error);
         servicesGrid.replaceChildren();
+        if (servicesActions) servicesActions.hidden = true;
         const message = document.createElement('p');
         message.className = 'loading-card';
         message.textContent = 'Katalog layanan belum dapat dimuat. Silakan coba lagi nanti.';
