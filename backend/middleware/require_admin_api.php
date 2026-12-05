@@ -14,7 +14,7 @@ try {
     $stmt = $pdo->prepare('SELECT 1 FROM admin WHERE admin_id = :admin_id');
     $stmt->execute(['admin_id' => $adminId]);
     if (!$stmt->fetchColumn()) {
-        unset($_SESSION['admin_id'], $_SESSION['admin_name']);
+        unset($_SESSION['admin_id'], $_SESSION['admin_name'], $_SESSION['admin_username']);
         jsonResponse(401, ['success' => false, 'message' => 'Admin sign-in required.']);
     }
 } catch (PDOException $e) {

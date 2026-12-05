@@ -15,7 +15,7 @@ if (isset($_SESSION['admin_id']) && is_int($_SESSION['admin_id'])) {
         header('Location: dashboard.php');
         exit;
     }
-    unset($_SESSION['admin_id'], $_SESSION['admin_name']);
+    unset($_SESSION['admin_id'], $_SESSION['admin_name'], $_SESSION['admin_username']);
 }
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
@@ -35,6 +35,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 session_regenerate_id(true);
                 $_SESSION['admin_id'] = (int) $admin['admin_id'];
                 $_SESSION['admin_name'] = $admin['full_name'];
+                $_SESSION['admin_username'] = $admin['username'];
                 unset($_SESSION['csrf_token']);
                 header('Location: dashboard.php');
                 exit;

@@ -97,11 +97,12 @@ if ($requestMethod === 'POST') {
         $priceText = preg_replace('/\D+/', '', (string) ($_POST['price'] ?? ''));
         $durationMinutes = filter_var($_POST['duration_minutes'] ?? null, FILTER_VALIDATE_INT);
         $editData = ['service_id' => $serviceId ?: '', 'service_name' => $name, 'price' => $priceText, 'description' => $description, 'duration_minutes' => $_POST['duration_minutes'] ?? ''];
-        if ($name === '' || strlen($name) > 255 || preg_match('/^[\p{L}]+(?:\s+[\p{L}]+)*$/u', $name) !== 1) {
-            throw new InvalidArgumentException('Nama layanan hanya boleh berisi huruf dan spasi (tanpa angka atau simbol).');
+        $nameLen = function_exists('mb_strlen') ? mb_strlen($name, 'UTF-8') : strlen($name);
+        if ($name === '' || $nameLen > 255 || preg_match('/^[^\p{C}]+$/u', $name) !== 1) {
+            throw new InvalidArgumentException('Nama layanan wajib diisi dan maksimal 255 karakter.');
         }
-        if (!$serviceId || $serviceId < 1 || $priceText === '' || (float) $priceText > 99999999.99 || strlen($description) > 10000 || $durationMinutes === false || $durationMinutes < 15 || $durationMinutes > 240) {
-            throw new InvalidArgumentException('Periksa kembali nama, harga, deskripsi, dan durasi (15–240 menit).');
+        if (!$serviceId || $serviceId < 1 || $priceText === '' || (float) $priceText > 99999999.99 || strlen($description) > 10000 || $durationMinutes === false || $durationMinutes < 15 || $durationMinutes > 60) {
+            throw new InvalidArgumentException('Periksa kembali nama, harga, deskripsi, dan durasi (15–60 menit).');
         }
 
         $stmt = $pdo->prepare("UPDATE service SET service_name = :name, description = :description, price = :price, duration_minutes = :duration_minutes, updated_at = CURRENT_TIMESTAMP WHERE service_id = :id AND status = 'active' RETURNING service_id");
@@ -312,10 +313,10 @@ $adminPageScript = '../assets/js/admin-services.js';
         <input type="hidden" name="action" value="update">
         <input type="hidden" id="f-id" name="service_id" value="<?= $escape($editData['service_id']) ?>">
         <div>
-          <div class="flex justify-between mb-2"><label for="f-name" class="text-sm font-semibold">Service Name</label><span class="text-[11px] text-slate-400">Hanya huruf dan spasi</span></div>
+          <div class="flex justify-between mb-2"><label for="f-name" class="text-sm font-semibold">Service Name</label><span class="text-[11px] text-slate-400">Maks. 255 karakter</span></div>
           <div class="flex items-center gap-3 bg-[#f8f8fd] border border-slate-100 rounded-xl px-4 py-3 focus-within:ring-2 focus-within:ring-[#0d3b36]/40">
             <span class="material-symbols-outlined text-[20px] text-slate-500">content_cut</span>
-            <input id="f-name" name="service_name" type="text" value="<?= $escape($editData['service_name']) ?>" class="w-full bg-transparent outline-none text-sm">
+            <input id="f-name" name="service_name" type="text" maxlength="255" value="<?= $escape($editData['service_name']) ?>" class="w-full bg-transparent outline-none text-sm">
           </div>
         </div>
         <div>
@@ -327,10 +328,10 @@ $adminPageScript = '../assets/js/admin-services.js';
           </div>
         </div>
         <div>
-          <div class="flex justify-between mb-2"><label for="f-duration" class="text-sm font-semibold">Durasi layanan</label><span class="text-[11px] text-slate-400">15–240 menit</span></div>
+          <div class="flex justify-between mb-2"><label for="f-duration" class="text-sm font-semibold">Durasi layanan</label><span class="text-[11px] text-slate-400">15–60 menit</span></div>
           <div class="flex items-center gap-3 bg-[#f8f8fd] border border-slate-100 rounded-xl px-4 py-3 focus-within:ring-2 focus-within:ring-[#0d3b36]/40">
             <span class="material-symbols-outlined text-[20px] text-slate-500">schedule</span>
-            <input id="f-duration" name="duration_minutes" type="number" min="15" max="240" step="5" value="<?= $escape($editData['duration_minutes']) ?>" required class="w-full bg-transparent outline-none text-sm">
+            <input id="f-duration" name="duration_minutes" type="number" min="15" max="60" step="5" value="<?= $escape($editData['duration_minutes']) ?>" required class="w-full bg-transparent outline-none text-sm">
             <span class="text-sm text-slate-500">menit</span>
           </div>
         </div>
@@ -379,7 +380,7 @@ $adminPageScript = '../assets/js/admin-services.js';
             <div>
               <div class="flex justify-between items-center mb-1.5">
                 <label for="add-svc-name" class="text-xs font-semibold text-slate-700">Nama layanan tambahan</label>
-                <span class="text-[10px] text-slate-400">Huruf &amp; spasi</span>
+                <span class="text-[10px] text-slate-400">Maks. 255 karakter</span>
               </div>
               <input id="add-svc-name" type="text" maxlength="255" placeholder="Contoh: Hot Towel" class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#0d3b36]/30">
             </div>
