@@ -1,4 +1,4 @@
-initAdminShell('add-service', ['Manajemen Studio', 'Portal Administrasi', 'Tambah Layanan']);
+initAdminShell('add-service', ['Manajemen Studio', 'Portal Administrasi', 'Layanan', 'Tambah Layanan']);
 
 const addForm = document.getElementById('add-form');
 const priceInput = document.getElementById('f-price');
