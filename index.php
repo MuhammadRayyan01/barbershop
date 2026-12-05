@@ -105,6 +105,12 @@ $currentYear = (new DateTimeImmutable('now', new DateTimeZone(BOOKING_TIMEZONE))
         <div class="service-grid" id="services-grid" aria-live="polite">
           <p class="loading-card">Memuat layanan dari katalog...</p>
         </div>
+        <div class="services-actions" id="services-actions" hidden>
+          <button class="button button-light" id="services-load-more" type="button" aria-controls="services-grid" aria-expanded="false">
+            <span id="services-load-more-label">Muat lebih banyak</span>
+            <span class="material-symbols-outlined" id="services-load-more-icon" aria-hidden="true">expand_more</span>
+          </button>
+        </div>
         <p class="section-footnote" id="services-note">Harga dan durasi berasal dari katalog layanan aktif.</p>
       </div>
     </section>
