@@ -4,12 +4,87 @@ require_once __DIR__ . '/../backend/config/csrf.php';
 
 $csrfToken = getCsrfToken();
 $requestMethod = $_SERVER['REQUEST_METHOD'] ?? 'GET';
-$query = trim((string) ($requestMethod === 'POST' ? ($_POST['q'] ?? '') : ($_GET['q'] ?? '')));
-$statusFilter = $requestMethod === 'POST' ? ($_POST['status'] ?? 'all') : ($_GET['status'] ?? 'all');
+$source = $requestMethod === 'POST' ? $_POST : $_GET;
+
+$timezone = new DateTimeZone('Asia/Jakarta');
+$today = new DateTimeImmutable('today', $timezone);
+$parseDate = static function ($value) use ($timezone) {
+    if (!is_string($value) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) return false;
+    $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $value, $timezone);
+    return $parsed && $parsed->format('Y-m-d') === $value ? $parsed : false;
+};
+
+$query = trim((string) ($source['q'] ?? ''));
+$statusFilter = $source['status'] ?? 'all';
 if (!in_array($statusFilter, ['all', 'waiting', 'refunded'], true)) $statusFilter = 'all';
+
+$range = $source['range'] ?? 'all';
+if (!in_array($range, ['all', 'day', 'custom'], true)) $range = 'all';
+
+$date = (string) ($source['date'] ?? $today->format('Y-m-d'));
+$selectedDate = $parseDate($date);
+if (!$selectedDate) {
+    $selectedDate = $today;
+    $date = $today->format('Y-m-d');
+}
+
+$customStartValue = (string) ($source['start_date'] ?? $today->modify('-29 days')->format('Y-m-d'));
+$customEndValue = (string) ($source['end_date'] ?? $today->format('Y-m-d'));
+
+$page = filter_var($source['page'] ?? 1, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 1;
+$perPage = 10;
+
 $pageError = '';
 $flashMessage = $_SESSION['admin_flash'] ?? '';
 unset($_SESSION['admin_flash']);
+
+$periodStart = null;
+$periodEndExclusive = null;
+if ($range === 'day') {
+    $periodStart = $selectedDate;
+    $periodEndExclusive = $selectedDate->modify('+1 day');
+    $periodLabel = 'Tanggal ' . $selectedDate->format('d/m/Y');
+} elseif ($range === 'custom') {
+    $customStart = $parseDate($customStartValue);
+    $customEnd = $parseDate($customEndValue);
+    if (!$customStart || !$customEnd || $customEnd < $customStart) {
+        $customStart = $today->modify('-29 days');
+        $customEnd = $today;
+        $customStartValue = $customStart->format('Y-m-d');
+        $customEndValue = $customEnd->format('Y-m-d');
+        $pageError = 'Rentang tanggal tidak valid. Rentang 30 hari terakhir ditampilkan.';
+    }
+    $periodStart = $customStart;
+    $periodEndExclusive = $customEnd->modify('+1 day');
+    $periodLabel = $customStart->format('d/m/Y') . '–' . $customEnd->format('d/m/Y');
+} else {
+    $periodLabel = 'Semua waktu';
+}
+
+$buildRefundsUrl = static function (array $overrides = []) use ($query, $statusFilter, $range, $date, $customStartValue, $customEndValue, $page): string {
+    $params = [
+        'q' => $overrides['q'] ?? $query,
+        'status' => $overrides['status'] ?? $statusFilter,
+        'range' => $overrides['range'] ?? $range,
+    ];
+    if ($params['range'] === 'day') {
+        $params['date'] = $overrides['date'] ?? $date;
+    } elseif ($params['range'] === 'custom') {
+        $params['start_date'] = $overrides['start_date'] ?? $customStartValue;
+        $params['end_date'] = $overrides['end_date'] ?? $customEndValue;
+    }
+    $targetPage = $overrides['page'] ?? $page;
+    if ((int) $targetPage > 1) {
+        $params['page'] = (int) $targetPage;
+    }
+    if (!empty($overrides['export'])) {
+        $params['export'] = $overrides['export'];
+    }
+    if ($params['q'] === '') {
+        unset($params['q']);
+    }
+    return 'refunds.php' . ($params !== [] ? '?' . http_build_query($params) : '');
+};
 
 if ($requestMethod === 'POST') {
     requireValidCsrfToken(is_string($_POST['csrf_token'] ?? null) ? $_POST['csrf_token'] : '');
@@ -20,7 +95,7 @@ if ($requestMethod === 'POST') {
         $stmt->execute(['id' => $reservationId]);
         if (!$stmt->fetchColumn()) throw new InvalidArgumentException('Refund hanya dapat dicatat untuk reservasi yang dibatalkan dan sudah dibayar.');
         $_SESSION['admin_flash'] = 'Status refund dicatat. Pastikan dana sudah dikembalikan secara terpisah.';
-        header('Location: refunds.php?' . http_build_query(['q' => $query, 'status' => $statusFilter]));
+        header('Location: ' . $buildRefundsUrl());
         exit;
     } catch (InvalidArgumentException $e) {
         $pageError = $e->getMessage();
@@ -30,8 +105,22 @@ if ($requestMethod === 'POST') {
     }
 }
 
+$isExport = ($_GET['export'] ?? '') === 'csv';
+$refunds = [];
+$totalFiltered = 0;
+$totalPages = 1;
+$stats = ['total' => 0, 'waiting' => 0, 'refunded_amount' => 0.0];
+
 try {
-    $statsRow = $pdo->query("SELECT
+    $rangeFilterSql = $range === 'all'
+        ? ''
+        : ' AND i.created_at >= CAST(:period_start AS timestamp) AND i.created_at < CAST(:period_end AS timestamp)';
+    $rangeParams = $range === 'all' ? [] : [
+        'period_start' => $periodStart->format('Y-m-d 00:00:00'),
+        'period_end' => $periodEndExclusive->format('Y-m-d 00:00:00'),
+    ];
+
+    $statsStmt = $pdo->prepare("SELECT
         COUNT(*) AS total,
         COUNT(*) FILTER (WHERE p.payment_status = 'paid') AS waiting,
         COALESCE(SUM(i.total_payment) FILTER (WHERE p.payment_status = 'refunded'), 0) AS refunded_amount
@@ -39,16 +128,20 @@ try {
         JOIN invoice i ON i.reservation_id = r.reservation_id
         JOIN payment p ON p.reservation_id = r.reservation_id
         WHERE r.reservation_status = 'inactive'
-          AND p.payment_status IN ('paid', 'refunded')")->fetch(PDO::FETCH_ASSOC);
+          AND p.payment_status IN ('paid', 'refunded')" . $rangeFilterSql);
+    $statsStmt->execute($rangeParams);
+    $statsRow = $statsStmt->fetch(PDO::FETCH_ASSOC) ?: ['total' => 0, 'waiting' => 0, 'refunded_amount' => 0];
     $stats = [
         'total' => (int) $statsRow['total'],
         'waiting' => (int) $statsRow['waiting'],
         'refunded_amount' => (float) $statsRow['refunded_amount'],
     ];
-    $allTotal = $stats['total'];
 
     $where = ["r.reservation_status = 'inactive'", "p.payment_status IN ('paid', 'refunded')"];
-    $params = [];
+    $params = $rangeParams;
+    if ($range !== 'all') {
+        $where[] = 'i.created_at >= CAST(:period_start AS timestamp) AND i.created_at < CAST(:period_end AS timestamp)';
+    }
     if ($statusFilter === 'waiting') {
         $where[] = "p.payment_status = 'paid'";
     } elseif ($statusFilter === 'refunded') {
@@ -72,33 +165,58 @@ try {
             'reservation_id' => $query,
         ];
     }
-    $stmt = $pdo->prepare("SELECT r.reservation_id, i.invoice_id, i.customer_name, i.phone_number,
-            s.service_name, ads.additional_service_name, i.total_payment, i.created_at, p.payment_status,
-            CASE WHEN p.payment_status = 'refunded' THEN 'refunded'
-                 ELSE 'waiting' END AS state
-        FROM reservation r
+
+    $joins = "FROM reservation r
         JOIN invoice i ON i.reservation_id = r.reservation_id
         JOIN service s ON s.service_id = r.service_id
         LEFT JOIN additional_service ads ON ads.additional_service_id = r.additional_service_id
-        JOIN payment p ON p.reservation_id = r.reservation_id
-        WHERE " . implode(' AND ', $where) . ' ORDER BY i.created_at DESC');
-    $stmt->execute($params);
+        JOIN payment p ON p.reservation_id = r.reservation_id";
+    $whereSql = implode(' AND ', $where);
+
+    $countStmt = $pdo->prepare("SELECT COUNT(*) $joins WHERE $whereSql");
+    $countStmt->execute($params);
+    $totalFiltered = (int) $countStmt->fetchColumn();
+    $totalPages = max(1, (int) ceil($totalFiltered / $perPage));
+    $page = min($page, $totalPages);
+
+    $listSql = "SELECT r.reservation_id, i.invoice_id, i.customer_name, i.phone_number,
+            s.service_name, ads.additional_service_name, i.total_payment, i.created_at, p.payment_status,
+            CASE WHEN p.payment_status = 'refunded' THEN 'refunded'
+                 ELSE 'waiting' END AS state
+        $joins
+        WHERE $whereSql
+        ORDER BY i.created_at DESC, i.invoice_id DESC";
+    if (!$isExport) {
+        $listSql .= ' LIMIT :limit OFFSET :offset';
+    }
+
+    $stmt = $pdo->prepare($listSql);
+    foreach ($params as $key => $value) {
+        $stmt->bindValue(':' . $key, $value);
+    }
+    if (!$isExport) {
+        $stmt->bindValue(':limit', $perPage, PDO::PARAM_INT);
+        $stmt->bindValue(':offset', ($page - 1) * $perPage, PDO::PARAM_INT);
+    }
+    $stmt->execute();
     $refunds = $stmt->fetchAll(PDO::FETCH_ASSOC);
 } catch (PDOException $e) {
     error_log('Admin refund list error: ' . $e->getMessage());
     $refunds = [];
-    $allTotal = 0;
+    $totalFiltered = 0;
+    $totalPages = 1;
+    $page = 1;
     $stats = ['total' => 0, 'waiting' => 0, 'refunded_amount' => 0.0];
     $pageError = 'Riwayat refund gagal dimuat.';
 }
 
-if (($_GET['export'] ?? '') === 'csv') {
+if ($isExport) {
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="refund-history.csv"');
     $output = fopen('php://output', 'wb');
-    fputcsv($output, ['Invoice ID', 'Reservation ID', 'Customer', 'Phone', 'Service', 'Additional service', 'Total', 'Refund Status']);
+    fputcsv($output, ['Invoice ID', 'Reservation ID', 'Date', 'Customer', 'Phone', 'Service', 'Additional service', 'Total', 'Refund Status']);
     foreach ($refunds as $refund) {
-        fputcsv($output, [$refund['invoice_id'], $refund['reservation_id'], $refund['customer_name'], $refund['phone_number'], $refund['service_name'], $refund['additional_service_name'] ?? '', $refund['total_payment'], $refund['state']]);
+        fputcsv($output, [$refund['invoice_id'], $refund['reservation_id'], $refund['created_at'], $refund['customer_name'], $refund['phone_number'], $refund['service_name'], $refund['additional_service_name'] ?? '', $refund['total_payment'], $refund['state']]);
     }
     fclose($output);
     exit;
@@ -119,7 +237,7 @@ $adminPageScript = '../assets/js/refunds.js';
         <p class="text-sm text-slate-500 mt-1">Daftar reservasi yang dibatalkan dan status pembayaran terkait.</p>
       </div>
       <div class="flex gap-2 no-print">
-        <a href="refunds.php?<?= $escape(http_build_query(['q' => $query, 'status' => $statusFilter, 'export' => 'csv'])) ?>" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-50 text-sm font-semibold hover:bg-indigo-100"><span class="material-symbols-outlined text-[18px]">download</span>Ekspor CSV</a>
+        <a href="<?= $escape($buildRefundsUrl(['export' => 'csv', 'page' => 1])) ?>" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-50 text-sm font-semibold hover:bg-indigo-100"><span class="material-symbols-outlined text-[18px]">download</span>Ekspor CSV</a>
         <button id="btn-print" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-50 text-sm font-semibold hover:bg-indigo-100"><span class="material-symbols-outlined text-[18px]">print</span>Cetak Rekap</button>
       </div>
     </div>
@@ -128,31 +246,53 @@ $adminPageScript = '../assets/js/refunds.js';
       <div class="bg-white rounded-2xl p-5 shadow-sm">
         <p class="text-[11px] font-semibold tracking-wider text-slate-500">TOTAL PEMBATALAN</p>
         <p class="text-3xl font-extrabold mt-1"><?= (int) $stats['total'] ?></p>
+        <p class="text-xs text-slate-500 mt-1.5"><?= $escape($periodLabel) ?></p>
       </div>
       <div class="bg-white rounded-2xl p-5 shadow-sm">
         <p class="text-[11px] font-semibold tracking-wider text-slate-500">REFUND TELAH DIPROSES</p>
         <p class="text-3xl font-extrabold mt-1 text-[#0d3b36]">Rp <?= number_format($stats['refunded_amount'], 0, ',', '.') ?></p>
+        <p class="text-xs text-slate-500 mt-1.5"><?= $escape($periodLabel) ?></p>
       </div>
       <div class="bg-white rounded-2xl p-5 shadow-sm">
         <p class="text-[11px] font-semibold tracking-wider text-slate-500">MENUNGGU KONFIRMASI</p>
         <p class="text-3xl font-extrabold mt-1"><?= (int) $stats['waiting'] ?> Antrean</p>
+        <p class="text-xs text-slate-500 mt-1.5"><?= $escape($periodLabel) ?></p>
       </div>
     </section>
     <?php if ($pageError !== ''): ?><p class="mt-5 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700"><?= $escape($pageError) ?></p><?php endif; ?>
     <?php if ($flashMessage !== ''): ?><p class="mt-5 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800"><?= $escape($flashMessage) ?></p><?php endif; ?>
 
     <section class="bg-white rounded-2xl shadow-sm mt-6 overflow-hidden">
-      <form method="get" action="refunds.php" class="flex flex-wrap items-center gap-3 p-4 no-print">
+      <form id="refund-filter-form" method="get" action="refunds.php" class="flex flex-wrap items-center gap-3 p-4 border-b border-slate-100 no-print">
         <div class="flex items-center gap-2 bg-[#f8f8fd] rounded-xl px-4 py-2.5 flex-1 min-w-[240px]">
           <span class="material-symbols-outlined text-[18px] text-slate-500">search</span>
           <input id="search" name="q" type="text" value="<?= $escape($query) ?>" placeholder="Cari nama, nomor invoice, atau layanan..." class="w-full bg-transparent outline-none text-sm">
         </div>
-        <select id="status-filter" name="status" class="bg-[#f8f8fd] rounded-xl px-4 py-2.5 text-sm font-semibold outline-none">
+        <select id="status-filter" name="status" aria-label="Filter status refund" class="bg-[#f8f8fd] rounded-xl px-4 py-2.5 text-sm font-semibold outline-none">
           <option value="all" <?= $statusFilter === 'all' ? 'selected' : '' ?>>Semua Status</option>
           <option value="waiting" <?= $statusFilter === 'waiting' ? 'selected' : '' ?>>Menunggu Refund</option>
           <option value="refunded" <?= $statusFilter === 'refunded' ? 'selected' : '' ?>>Refund Selesai Dicatat</option>
         </select>
-        <button type="submit" class="inline-flex items-center gap-2 bg-[#f8f8fd] rounded-xl px-4 py-2.5 text-sm font-semibold">Terapkan</button>
+        <select id="range-filter" name="range" aria-label="Filter rentang waktu" class="bg-[#f8f8fd] rounded-xl px-4 py-2.5 text-sm font-semibold outline-none">
+          <option value="all" <?= $range === 'all' ? 'selected' : '' ?>>Semua Waktu</option>
+          <option value="day" <?= $range === 'day' ? 'selected' : '' ?>>Tanggal Tertentu</option>
+          <option value="custom" <?= $range === 'custom' ? 'selected' : '' ?>>Rentang Waktu</option>
+        </select>
+        <label id="single-date-wrap" for="date-filter" class="<?= $range === 'day' ? 'flex' : 'hidden' ?> items-center gap-2 bg-[#f8f8fd] rounded-xl px-3.5 py-2 text-sm">
+          <span class="text-xs font-semibold text-slate-500 whitespace-nowrap">Tanggal</span>
+          <input id="date-filter" name="date" type="date" value="<?= $escape($date) ?>" <?= $range !== 'day' ? 'disabled' : '' ?> class="bg-transparent outline-none text-sm font-semibold text-slate-800">
+        </label>
+        <div id="custom-range-wrap" class="<?= $range === 'custom' ? 'flex' : 'hidden' ?> flex-wrap items-center gap-2">
+          <label for="start-date" class="flex items-center gap-2 bg-[#f8f8fd] rounded-xl px-3.5 py-2 text-sm">
+            <span class="text-xs font-semibold text-slate-500 whitespace-nowrap">Dari</span>
+            <input id="start-date" name="start_date" type="date" value="<?= $escape($customStartValue) ?>" <?= $range !== 'custom' ? 'disabled' : '' ?> class="bg-transparent outline-none text-sm font-semibold text-slate-800">
+          </label>
+          <label for="end-date" class="flex items-center gap-2 bg-[#f8f8fd] rounded-xl px-3.5 py-2 text-sm">
+            <span class="text-xs font-semibold text-slate-500 whitespace-nowrap">Sampai</span>
+            <input id="end-date" name="end_date" type="date" value="<?= $escape($customEndValue) ?>" <?= $range !== 'custom' ? 'disabled' : '' ?> class="bg-transparent outline-none text-sm font-semibold text-slate-800">
+          </label>
+        </div>
+        <button type="submit" class="inline-flex items-center gap-2 bg-[#0d3b36] hover:bg-[#082724] text-white rounded-xl px-4 py-2.5 text-sm font-semibold">Terapkan</button>
       </form>
 
       <div class="overflow-x-auto">
@@ -170,10 +310,22 @@ $adminPageScript = '../assets/js/refunds.js';
           <tbody id="ref-body" class="divide-y divide-slate-100">
             <?php if ($refunds === []): ?>
               <tr><td colspan="6" class="px-4 py-10 text-center text-slate-500">Tidak ada data yang cocok.</td></tr>
-            <?php else: foreach ($refunds as $index => $refund): ?>
-              <tr class="refund-row hover:bg-slate-50" data-id="<?= (int) $refund['reservation_id'] ?>" data-name="<?= $escape($refund['customer_name']) ?>" data-phone="<?= $escape($refund['phone_number']) ?>" data-service="<?= $escape($refund['service_name']) ?>" data-invoice="INV-<?= str_pad((string) $refund['invoice_id'], 6, '0', STR_PAD_LEFT) ?>" data-price="<?= $escape($refund['total_payment']) ?>" data-state="<?= $escape($stateLabels[$refund['state']]) ?>">
-                <td class="px-4 py-4 text-slate-500"><?= $index + 1 ?></td>
-                <td class="px-4 py-4"><p class="font-bold"><?= $escape($refund['customer_name']) ?></p><p class="text-xs text-slate-500"><?= $escape($refund['phone_number']) ?> <span class="ml-2">&bull; INV-<?= str_pad((string) $refund['invoice_id'], 6, '0', STR_PAD_LEFT) ?></span></p></td>
+            <?php else: foreach ($refunds as $index => $refund):
+              $createdAtLabel = '';
+              if (!empty($refund['created_at'])) {
+                  try {
+                      $createdAtLabel = (new DateTimeImmutable((string) $refund['created_at'], $timezone))->format('d/m/Y H:i');
+                  } catch (Exception $e) {
+                      $createdAtLabel = (string) $refund['created_at'];
+                  }
+              }
+            ?>
+              <tr class="refund-row hover:bg-slate-50" data-id="<?= (int) $refund['reservation_id'] ?>" data-name="<?= $escape($refund['customer_name']) ?>" data-phone="<?= $escape($refund['phone_number']) ?>" data-service="<?= $escape($refund['service_name']) ?>" data-invoice="INV-<?= str_pad((string) $refund['invoice_id'], 6, '0', STR_PAD_LEFT) ?>" data-date="<?= $escape($createdAtLabel) ?>" data-price="<?= $escape($refund['total_payment']) ?>" data-state="<?= $escape($stateLabels[$refund['state']]) ?>">
+                <td class="px-4 py-4 text-slate-500"><?= (($page - 1) * $perPage) + $index + 1 ?></td>
+                <td class="px-4 py-4">
+                  <p class="font-bold"><?= $escape($refund['customer_name']) ?></p>
+                  <p class="text-xs text-slate-500"><?= $escape($refund['phone_number']) ?> <span class="ml-2">&bull; INV-<?= str_pad((string) $refund['invoice_id'], 6, '0', STR_PAD_LEFT) ?></span><?php if ($createdAtLabel !== ''): ?><span class="ml-2">&bull; <?= $escape($createdAtLabel) ?></span><?php endif; ?></p>
+                </td>
                 <td class="px-4 py-4"><p class="font-bold"><?= $escape($refund['service_name']) ?></p><?php if (!empty($refund['additional_service_name'])): ?><p class="text-xs text-slate-500">+ <?= $escape($refund['additional_service_name']) ?></p><?php endif; ?><p class="text-xs text-slate-500">Reservasi #<?= (int) $refund['reservation_id'] ?></p></td>
                 <td class="px-4 py-4 font-bold whitespace-nowrap">Rp <?= number_format((float) $refund['total_payment'], 0, ',', '.') ?></td>
                 <td class="px-4 py-4"><span class="inline-flex rounded-full px-3 py-1 text-[11px] font-semibold <?= $stateClasses[$refund['state']] ?>"><?= $escape($stateLabels[$refund['state']]) ?></span></td>
@@ -187,7 +339,33 @@ $adminPageScript = '../assets/js/refunds.js';
         </table>
       </div>
 
-      <p class="px-4 py-4 text-xs text-slate-500 no-print">Menampilkan <?= count($refunds) ?> dari <?= (int) $allTotal ?> riwayat pembatalan.</p>
+      <nav class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-4 no-print" aria-label="Navigasi halaman refund">
+        <p class="text-sm text-slate-500">Halaman <?= $page ?> dari <?= $totalPages ?> &middot; <?= $totalFiltered ?> riwayat pembatalan (<?= $escape($periodLabel) ?>)</p>
+        <div class="flex flex-wrap items-center gap-2">
+          <?php if ($page > 1): ?>
+            <a href="<?= $escape($buildRefundsUrl(['page' => $page - 1])) ?>" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Sebelumnya</a>
+          <?php else: ?>
+            <span class="rounded-lg border border-slate-100 px-4 py-2 text-sm text-slate-300">Sebelumnya</span>
+          <?php endif; ?>
+          <?php if ($totalPages > 1):
+            $startPage = max(1, $page - 2);
+            $endPage = min($totalPages, $startPage + 4);
+            $startPage = max(1, $endPage - 4);
+            for ($p = $startPage; $p <= $endPage; $p++):
+          ?>
+            <?php if ($p === $page): ?>
+              <span aria-current="page" class="rounded-lg bg-[#0d3b36] px-3 py-2 text-sm font-semibold text-white"><?= $p ?></span>
+            <?php else: ?>
+              <a href="<?= $escape($buildRefundsUrl(['page' => $p])) ?>" class="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"><?= $p ?></a>
+            <?php endif; ?>
+          <?php endfor; endif; ?>
+          <?php if ($page < $totalPages): ?>
+            <a href="<?= $escape($buildRefundsUrl(['page' => $page + 1])) ?>" class="rounded-lg bg-[#0d3b36] px-4 py-2 text-sm font-semibold text-white hover:bg-[#082724]">Berikutnya</a>
+          <?php else: ?>
+            <span class="rounded-lg bg-slate-100 px-4 py-2 text-sm text-slate-400">Berikutnya</span>
+          <?php endif; ?>
+        </div>
+      </nav>
     </section>
   </main>
 
@@ -209,6 +387,16 @@ $adminPageScript = '../assets/js/refunds.js';
     <input type="hidden" name="reservation_id" id="refund-reservation-id">
     <input type="hidden" name="q" value="<?= $escape($query) ?>">
     <input type="hidden" name="status" value="<?= $escape($statusFilter) ?>">
+    <input type="hidden" name="range" value="<?= $escape($range) ?>">
+    <?php if ($range === 'day'): ?>
+      <input type="hidden" name="date" value="<?= $escape($date) ?>">
+    <?php elseif ($range === 'custom'): ?>
+      <input type="hidden" name="start_date" value="<?= $escape($customStartValue) ?>">
+      <input type="hidden" name="end_date" value="<?= $escape($customEndValue) ?>">
+    <?php endif; ?>
+    <?php if ($page > 1): ?>
+      <input type="hidden" name="page" value="<?= (int) $page ?>">
+    <?php endif; ?>
   </form>
 
 <?php require __DIR__ . '/includes/footer.php'; ?>

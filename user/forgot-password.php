@@ -10,8 +10,10 @@ if (isset($_SESSION['user_id'])) {
 }
 
 $csrfToken = getCsrfToken();
-$resetToken = isset($_GET['token']) && is_string($_GET['token']) ? $_GET['token'] : '';
+$resetToken = isset($_GET['token']) && is_string($_GET['token']) ? trim($_GET['token']) : '';
+$hasTokenParam = isset($_GET['token']) && $resetToken !== '';
 $isReset = preg_match('/^[a-f0-9]{64}$/', $resetToken) === 1;
+$invalidTokenNotice = $hasTokenParam && !$isReset;
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -19,9 +21,7 @@ $isReset = preg_match('/^[a-f0-9]{64}$/', $resetToken) === 1;
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= $isReset ? 'Atur Ulang Kata Sandi' : 'Lupa Kata Sandi' ?> | Pemon Barbershop</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet">
+    <link rel="stylesheet" href="../assets/css/tailwind.css">
     <style>body{font-family:'Plus Jakarta Sans',sans-serif;background-color:#f8f8fd}</style>
 </head>
 <body class="min-h-screen flex items-center justify-center p-4">
@@ -55,7 +55,7 @@ $isReset = preg_match('/^[a-f0-9]{64}$/', $resetToken) === 1;
                     </div>
                 </div>
             <?php endif; ?>
-            <div id="forgot-password-message" class="hidden text-sm rounded-xl p-3" role="status" aria-live="polite"></div>
+            <div id="forgot-password-message" class="<?= $invalidTokenNotice ? 'text-sm rounded-xl p-3 text-red-600 bg-red-50 border border-red-200' : 'hidden text-sm rounded-xl p-3' ?>" role="status" aria-live="polite"><?= $invalidTokenNotice ? 'Tautan pengaturan ulang tidak valid atau terpotong. Silakan minta tautan baru.' : '' ?></div>
             <button type="submit" id="forgot-password-submit" class="w-full bg-[#0d3b36] hover:bg-[#0a2e2a] text-white font-semibold rounded-xl py-3.5 flex items-center justify-center gap-2 transition-all">
                 <span><?= $isReset ? 'Simpan Kata Sandi' : 'Kirim Tautan' ?></span>
                 <span class="material-symbols-outlined text-[18px]">arrow_forward</span>

@@ -311,6 +311,7 @@ try {
                 additional_service_price
             FROM additional_service
             WHERE additional_service_id = :additional_service_id
+              AND status = 'active'
               AND (
                   service_id = :service_id
                   OR service_id IS NULL
