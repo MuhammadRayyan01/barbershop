@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../middleware/require_admin_api.php';
 require_once __DIR__ . '/../config/csrf.php';
 require_once __DIR__ . '/../config/request.php';
+require_once __DIR__ . '/../config/service_images.php';
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 if (!in_array($method, ['GET', 'POST', 'PATCH', 'DELETE'], true)) {
@@ -17,12 +18,19 @@ if ($method === 'GET') {
         jsonResponse(422, ['success' => false, 'message' => 'Unsupported service status.']);
     }
     try {
-        $sql = 'SELECT service_id, service_name, description, price, duration_minutes, status, created_at, updated_at FROM service';
+        $hasImageColumn = ensureServiceImageColumns($pdo);
+        $imageSelect = $hasImageColumn ? ', md5(image_data) AS image_version' : ', NULL AS image_version';
+        $sql = "SELECT service_id, service_name, description, price, duration_minutes, status, created_at, updated_at{$imageSelect} FROM service";
         if ($status !== 'all') $sql .= ' WHERE status = :status';
         $sql .= ' ORDER BY service_name';
         $stmt = $pdo->prepare($sql);
         if ($status !== 'all') $stmt->execute(['status' => $status]); else $stmt->execute();
-        jsonResponse(200, ['success' => true, 'csrf_token' => getCsrfToken(), 'data' => $stmt->fetchAll(PDO::FETCH_ASSOC)]);
+        $rows = array_map(static function (array $row): array {
+            $row['image_url'] = buildServiceImageUrl('service', (int) $row['service_id'], $row['image_version'] ?? null);
+            unset($row['image_version']);
+            return $row;
+        }, $stmt->fetchAll(PDO::FETCH_ASSOC));
+        jsonResponse(200, ['success' => true, 'csrf_token' => getCsrfToken(), 'data' => $rows]);
     } catch (PDOException $e) {
         error_log('Admin service list error: ' . $e->getMessage());
         jsonResponse(500, ['success' => false, 'message' => 'Unable to load services.']);

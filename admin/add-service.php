@@ -1,6 +1,9 @@
 <?php
 require_once __DIR__ . '/../backend/middleware/require_admin_page.php';
 require_once __DIR__ . '/../backend/config/csrf.php';
+require_once __DIR__ . '/../backend/config/service_images.php';
+
+$hasImageColumn = ensureServiceImageColumns($pdo);
 
 $csrfToken = getCsrfToken();
 $requestMethod = $_SERVER['REQUEST_METHOD'] ?? 'GET';
@@ -55,15 +58,31 @@ if ($requestMethod === 'POST') {
             }
         } else {
             try {
-                $stmt = $pdo->prepare('INSERT INTO additional_service (service_id, additional_service_name, additional_service_price) VALUES (:service_id, :name, :price)');
-                $stmt->execute([
-                    'service_id' => $serviceId,
-                    'name' => $additionalServiceData['additional_service_name'],
-                    'price' => $additionalServiceData['additional_service_price'],
-                ]);
+                $uploadedAddonImage = processUploadedServiceImage('additional_service_image');
+                if ($uploadedAddonImage !== null && !$hasImageColumn) {
+                    throw new InvalidArgumentException('Kolom foto layanan belum tersedia di database. Jalankan migrasi terlebih dahulu.');
+                }
+                if ($hasImageColumn) {
+                    $stmt = $pdo->prepare('INSERT INTO additional_service (service_id, additional_service_name, additional_service_price, image_data) VALUES (:service_id, :name, :price, :image_data)');
+                    $stmt->execute([
+                        'service_id' => $serviceId,
+                        'name' => $additionalServiceData['additional_service_name'],
+                        'price' => $additionalServiceData['additional_service_price'],
+                        'image_data' => $uploadedAddonImage,
+                    ]);
+                } else {
+                    $stmt = $pdo->prepare('INSERT INTO additional_service (service_id, additional_service_name, additional_service_price) VALUES (:service_id, :name, :price)');
+                    $stmt->execute([
+                        'service_id' => $serviceId,
+                        'name' => $additionalServiceData['additional_service_name'],
+                        'price' => $additionalServiceData['additional_service_price'],
+                    ]);
+                }
                 $_SESSION['admin_flash'] = 'Layanan tambahan berhasil ditambahkan.';
                 header('Location: add-service.php');
                 exit;
+            } catch (InvalidArgumentException $e) {
+                $additionalServiceError = $e->getMessage();
             } catch (PDOException $e) {
                 error_log('Admin additional service creation error: ' . $e->getMessage());
                 $additionalServiceError = 'Layanan tambahan gagal disimpan ke database.';
@@ -89,17 +108,35 @@ if ($requestMethod === 'POST') {
             $pageError = 'Periksa kembali nama, harga, deskripsi, durasi (15–60 menit), dan status layanan.';
         } else {
             try {
-                $stmt = $pdo->prepare('INSERT INTO service (service_name, description, price, duration_minutes, status) VALUES (:name, :description, :price, :duration_minutes, :status)');
-                $stmt->execute([
-                    'name' => $formData['service_name'],
-                    'description' => $formData['description'] === '' ? null : $formData['description'],
-                    'price' => $formData['price'],
-                    'duration_minutes' => $durationMinutes,
-                    'status' => $formData['status'],
-                ]);
+                $uploadedServiceImage = processUploadedServiceImage('service_image');
+                if ($uploadedServiceImage !== null && !$hasImageColumn) {
+                    throw new InvalidArgumentException('Kolom foto layanan belum tersedia di database. Jalankan migrasi terlebih dahulu.');
+                }
+                if ($hasImageColumn) {
+                    $stmt = $pdo->prepare('INSERT INTO service (service_name, description, price, duration_minutes, status, image_data) VALUES (:name, :description, :price, :duration_minutes, :status, :image_data)');
+                    $stmt->execute([
+                        'name' => $formData['service_name'],
+                        'description' => $formData['description'] === '' ? null : $formData['description'],
+                        'price' => $formData['price'],
+                        'duration_minutes' => $durationMinutes,
+                        'status' => $formData['status'],
+                        'image_data' => $uploadedServiceImage,
+                    ]);
+                } else {
+                    $stmt = $pdo->prepare('INSERT INTO service (service_name, description, price, duration_minutes, status) VALUES (:name, :description, :price, :duration_minutes, :status)');
+                    $stmt->execute([
+                        'name' => $formData['service_name'],
+                        'description' => $formData['description'] === '' ? null : $formData['description'],
+                        'price' => $formData['price'],
+                        'duration_minutes' => $durationMinutes,
+                        'status' => $formData['status'],
+                    ]);
+                }
                 $_SESSION['admin_flash'] = 'Layanan baru berhasil ditambahkan.';
                 header('Location: services.php');
                 exit;
+            } catch (InvalidArgumentException $e) {
+                $pageError = $e->getMessage();
             } catch (PDOException $e) {
                 error_log('Admin service creation error: ' . $e->getMessage());
                 $pageError = 'Layanan gagal disimpan ke database.';
@@ -120,7 +157,7 @@ $adminPageScript = '../assets/js/admin-add-service.js';
     <?php if ($flashMessage !== ''): ?><p class="mt-4 max-w-2xl rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800"><?= $escape($flashMessage) ?></p><?php endif; ?>
 
     <div class="mt-6 grid max-w-7xl items-start gap-6 xl:grid-cols-2">
-    <form id="add-form" method="post" action="add-service.php" class="w-full rounded-2xl bg-white p-6 shadow-sm sm:p-8 space-y-5" novalidate>
+    <form id="add-form" method="post" action="add-service.php" enctype="multipart/form-data" class="w-full rounded-2xl bg-white p-6 shadow-sm sm:p-8 space-y-5" novalidate>
       <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
       <input type="hidden" name="action" value="add_service">
       <div>
@@ -162,6 +199,22 @@ $adminPageScript = '../assets/js/admin-add-service.js';
         </select>
       </div>
 
+      <div>
+        <div class="flex justify-between mb-2">
+          <label for="f-image" class="text-sm font-semibold">Foto Gaya <span class="font-normal text-slate-400">(opsional)</span></label>
+          <span class="text-[11px] text-slate-400">JPG, PNG, WebP · Maks. 2 MB</span>
+        </div>
+        <div class="admin-upload-box">
+          <div class="admin-upload-preview" id="f-image-preview">
+            <span class="material-symbols-outlined text-[24px] text-slate-400">image</span>
+          </div>
+          <div class="flex-1 min-w-0 space-y-2">
+            <input id="f-image" name="service_image" type="file" accept="image/jpeg,image/png,image/webp" class="w-full text-xs text-slate-600">
+            <button type="button" id="f-image-clear" class="hidden text-xs font-semibold text-red-600 hover:underline">Hapus foto pilihan</button>
+          </div>
+        </div>
+      </div>
+
       <?php if ($pageError !== ''): ?><p class="text-sm text-red-600 bg-red-50 rounded-lg px-4 py-2"><?= $escape($pageError) ?></p><?php endif; ?>
       <p id="f-error" class="hidden text-sm text-red-600 bg-red-50 rounded-lg px-4 py-2"></p>
 
@@ -176,7 +229,7 @@ $adminPageScript = '../assets/js/admin-add-service.js';
         <h2 class="text-xl font-bold">Tambah Layanan Tambahan</h2>
         <p class="mt-1 text-sm text-slate-500">Layanan ini akan muncul sebagai pilihan tambahan saat pelanggan membuat reservasi.</p>
       </div>
-      <form method="post" action="add-service.php" class="space-y-5">
+      <form method="post" action="add-service.php" enctype="multipart/form-data" class="space-y-5">
         <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
         <input type="hidden" name="action" value="add_additional_service">
         <div>
@@ -198,6 +251,21 @@ $adminPageScript = '../assets/js/admin-add-service.js';
           <div class="flex items-center gap-3 rounded-xl border border-slate-100 bg-[#f8f8fd] px-4 py-3 focus-within:ring-2 focus-within:ring-[#0d3b36]/40">
             <span class="text-sm text-slate-500">Rp</span>
             <input id="additional-service-price" name="additional_service_price" type="text" inputmode="numeric" required value="<?= $escape($additionalServiceData['additional_service_price']) ?>" placeholder="0" class="w-full bg-transparent text-sm outline-none">
+          </div>
+        </div>
+        <div>
+          <div class="mb-2 flex items-center justify-between">
+            <label for="additional-service-image" class="text-sm font-semibold">Foto Gaya <span class="font-normal text-slate-400">(opsional)</span></label>
+            <span class="text-[11px] text-slate-400">JPG, PNG, WebP · Maks. 2 MB</span>
+          </div>
+          <div class="admin-upload-box">
+            <div class="admin-upload-preview" id="additional-image-preview">
+              <span class="material-symbols-outlined text-[24px] text-slate-400">image</span>
+            </div>
+            <div class="flex-1 min-w-0 space-y-2">
+              <input id="additional-service-image" name="additional_service_image" type="file" accept="image/jpeg,image/png,image/webp" class="w-full text-xs text-slate-600">
+              <button type="button" id="additional-image-clear" class="hidden text-xs font-semibold text-red-600 hover:underline">Hapus foto pilihan</button>
+            </div>
           </div>
         </div>
         <?php if ($additionalServiceError !== ''): ?><p role="alert" class="rounded-lg bg-red-50 px-4 py-2 text-sm text-red-700"><?= $escape($additionalServiceError) ?></p><?php endif; ?>

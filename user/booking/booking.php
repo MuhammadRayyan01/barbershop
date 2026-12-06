@@ -4,11 +4,13 @@ declare(strict_types=1);
 require_once __DIR__ . '/../../backend/middleware/require_customer.php';
 require_once __DIR__ . '/../../backend/config/db.php';
 require_once __DIR__ . '/../../backend/config/csrf.php';
+require_once __DIR__ . '/../../backend/config/service_images.php';
 
 $escape = static fn($value): string =>
     htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 
 $csrfToken = getCsrfToken();
+$hasImageColumn = ensureServiceImageColumns($pdo);
 
 $services = [];
 $additionalServices = [];
@@ -16,19 +18,23 @@ $pageError = '';
 
 // Retrieve active services
 try {
+    $imageSelect = $hasImageColumn ? ', md5(image_data) AS image_version' : ', NULL AS image_version';
     $stmt = $pdo->query(
         "SELECT
             service_id,
             service_name,
             description,
             price,
-            duration_minutes
+            duration_minutes{$imageSelect}
          FROM service
          WHERE status = 'active'
          ORDER BY service_name"
     );
 
-    $services = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    $services = array_map(static function (array $row): array {
+        $row['image_url'] = buildServiceImageUrl('service', (int) $row['service_id'], $row['image_version'] ?? null);
+        return $row;
+    }, $stmt->fetchAll(PDO::FETCH_ASSOC));
 
 } catch (PDOException $e) {
     error_log('Booking service list error: ' . $e->getMessage());
@@ -37,13 +43,17 @@ try {
 
 // Retrieved additional services
 try {
+    $addonImageSelect = $hasImageColumn ? ', md5(image_data) AS image_version' : ', NULL AS image_version';
     $stmt = $pdo->query(
-        "SELECT additional_service_id, service_id, additional_service_name, additional_service_price
+        "SELECT additional_service_id, service_id, additional_service_name, additional_service_price{$addonImageSelect}
          FROM additional_service
          WHERE status = 'active'
          ORDER BY additional_service_name"
     );
-    $additionalServices = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    $additionalServices = array_map(static function (array $row): array {
+        $row['image_url'] = buildServiceImageUrl('additional_service', (int) $row['additional_service_id'], $row['image_version'] ?? null);
+        return $row;
+    }, $stmt->fetchAll(PDO::FETCH_ASSOC));
 } catch (PDOException $e) {
     error_log('Booking additional service list error: ' . $e->getMessage());
     $pageError = 'Daftar layanan tambahan gagal dimuat.';
@@ -142,67 +152,117 @@ require __DIR__ . '/../../includes/header.php';
             >
 
             <!-- Service selection -->
-            <div class="max-w-4xl mx-auto grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+            <section class="max-w-4xl mx-auto w-full space-y-3" aria-label="Pilih layanan utama">
+                <div id="services-container" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
 
-                <?php if ($services === []): ?>
+                    <?php if ($services === []): ?>
 
-                    <p class="col-span-full rounded-xl bg-white p-5 text-sm text-gray-500">
-                        Belum ada layanan aktif yang dapat dipesan.
-                    </p>
+                        <p class="col-span-full rounded-xl bg-white p-5 text-sm text-gray-500">
+                            Belum ada layanan aktif yang dapat dipesan.
+                        </p>
 
-                <?php else: ?>
+                    <?php else: ?>
 
-                    <?php foreach ($services as $service): ?>
+                        <?php foreach ($services as $index => $service): ?>
 
-                        <?php
-                        $serviceId = (int) $service['service_id'];
-                        $isSelected = $serviceId === $selectedServiceId;
-                        ?>
+                            <?php
+                            $serviceId = (int) $service['service_id'];
+                            $isSelected = $serviceId === $selectedServiceId;
+                            $serviceImageUrl = $service['image_url'] ?? null;
+                            $hasServiceImage = is_string($serviceImageUrl) && $serviceImageUrl !== '';
+                            ?>
 
-                        <button
-                            type="button"
-                            aria-pressed="<?= $isSelected ? 'true' : 'false' ?>"
-                            data-service-id="<?= $serviceId ?>"
-                            class="service-option aspect-square overflow-hidden rounded-2xl bg-white p-4 text-left shadow-sm transition-all duration-200 flex flex-col justify-between
-                            <?= $isSelected
-                                ? 'border-2 border-[#0d3b36]'
-                                : 'border border-gray-200 hover:border-[#0d3b36]' ?>"
-                        >
-                            <span>
-                                <span class="block text-sm font-bold leading-tight text-[#0d3b36]">
-                                    <?= $escape($service['service_name']) ?>
-                                </span>
+                            <button
+                                type="button"
+                                aria-pressed="<?= $isSelected ? 'true' : 'false' ?>"
+                                data-service-id="<?= $serviceId ?>"
+                                class="service-option aspect-square overflow-hidden rounded-2xl bg-white <?= $hasServiceImage ? 'flex flex-col' : 'p-4 flex flex-col justify-between' ?> text-left shadow-sm transition-all duration-200
+                                <?= $isSelected
+                                    ? 'border-2 border-[#0d3b36]'
+                                    : 'border border-gray-200 hover:border-[#0d3b36]' ?><?= $index >= 4 ? ' hidden' : '' ?>"
+                            >
+                                <?php if ($hasServiceImage): ?>
+                                    <span class="booking-card-media">
+                                        <img
+                                            src="<?= $escape($serviceImageUrl) ?>"
+                                            alt="<?= $escape($service['service_name']) ?>"
+                                            loading="lazy"
+                                        >
+                                        <span class="booking-card-duration">
+                                            <?= (int) $service['duration_minutes'] ?> menit
+                                        </span>
+                                    </span>
 
-                                <span class="mt-2 block text-[11px] text-gray-600">
-                                    <?= $escape($service['description'] ?: 'Layanan barber') ?>
-                                </span>
-                                <span class="mt-2 inline-flex rounded-full bg-[#e8f3ee] px-2.5 py-1 text-[10px] font-semibold text-[#0d3b36]">
-                                    <?= (int) $service['duration_minutes'] ?> menit
-                                </span>
+                                    <span class="booking-card-body">
+                                        <span class="booking-card-title">
+                                            <?= $escape($service['service_name']) ?>
+                                        </span>
+                                        <span class="booking-card-desc">
+                                            <?= $escape($service['description'] ?: 'Layanan barber') ?>
+                                        </span>
+                                        <span class="booking-card-price-row">
+                                            <span class="booking-card-price-label">Biaya</span>
+                                            <span class="booking-card-price">
+                                                Rp <?= number_format(
+                                                    (float) $service['price'],
+                                                    0,
+                                                    ',',
+                                                    '.'
+                                                ) ?>
+                                            </span>
+                                        </span>
+                                    </span>
+                                <?php else: ?>
+                                    <span>
+                                        <span class="block text-sm font-bold leading-tight text-[#0d3b36]">
+                                            <?= $escape($service['service_name']) ?>
+                                        </span>
 
-                            </span>
+                                        <span class="mt-2 block text-[11px] text-gray-600">
+                                            <?= $escape($service['description'] ?: 'Layanan barber') ?>
+                                        </span>
+                                        <span class="mt-2 inline-flex rounded-full bg-[#e8f3ee] px-2.5 py-1 text-[10px] font-semibold text-[#0d3b36]">
+                                            <?= (int) $service['duration_minutes'] ?> menit
+                                        </span>
 
-                            <span>
-                                <span class="block text-[10px] text-gray-400">
-                                    Biaya layanan
-                                </span>
+                                    </span>
 
-                                <span class="text-sm font-bold text-[#0d3b36]">
-                                    Rp <?= number_format(
-                                        (float) $service['price'],
-                                        0,
-                                        ',',
-                                        '.'
-                                    ) ?>
-                                </span>
-                            </span>
-                        </button>
+                                    <span>
+                                        <span class="block text-[10px] text-gray-400">
+                                            Biaya layanan
+                                        </span>
 
-                    <?php endforeach; ?>
+                                        <span class="text-sm font-bold text-[#0d3b36]">
+                                            Rp <?= number_format(
+                                                (float) $service['price'],
+                                                0,
+                                                ',',
+                                                '.'
+                                            ) ?>
+                                        </span>
+                                    </span>
+                                <?php endif; ?>
+                            </button>
 
-                <?php endif; ?>
+                        <?php endforeach; ?>
 
-            </div>
+                    <?php endif; ?>
+
+                </div>
+
+                <div class="services-actions" id="booking-services-actions"<?= count($services) > 4 ? '' : ' hidden' ?>>
+                    <button
+                        type="button"
+                        id="booking-services-toggle"
+                        class="button button-light button-small"
+                        aria-controls="services-container"
+                        aria-expanded="false"
+                    >
+                        <span id="booking-services-toggle-label">Muat lebih banyak<?= count($services) > 4 ? ' (' . (count($services) - 4) . ' lainnya)' : '' ?></span>
+                        <span class="material-symbols-rounded text-base" id="booking-services-toggle-icon" aria-hidden="true">expand_more</span>
+                    </button>
+                </div>
+            </section>
 
             <!-- Additional service selection -->
             <section class="max-w-4xl mx-auto w-full space-y-3" aria-labelledby="additional-service-title">
@@ -229,24 +289,70 @@ require __DIR__ . '/../../includes/header.php';
                             <span class="text-sm font-bold text-[#0d3b36]">Rp 0</span>
                         </span>
                     </button>
-                    <?php foreach ($additionalServices as $additionalService): ?>
+                    <?php
+                    $visibleAddonCount = 1;
+                    $matchingAddonTotal = 1;
+                    foreach ($additionalServices as $additionalService):
+                        $matchesInitialService = (int) $additionalService['service_id'] === $selectedServiceId;
+                        $isInitiallyVisible = false;
+                        if ($matchesInitialService) {
+                            $matchingAddonTotal++;
+                            if ($visibleAddonCount < 4) {
+                                $isInitiallyVisible = true;
+                                $visibleAddonCount++;
+                            }
+                        }
+                        $addonImageUrl = $additionalService['image_url'] ?? null;
+                        $hasAddonImage = is_string($addonImageUrl) && $addonImageUrl !== '';
+                    ?>
                         <button
                             type="button"
                             aria-pressed="false"
                             data-additional-service-id="<?= (int) $additionalService['additional_service_id'] ?>"
+                            data-additional-service-name="<?= $escape($additionalService['additional_service_name']) ?>"
                             data-service-id="<?= (int) $additionalService['service_id'] ?>"
-                            class="additional-service-option aspect-square overflow-hidden rounded-2xl bg-white p-4 text-left shadow-sm transition-all duration-200 flex flex-col justify-between border border-gray-200 hover:border-[#0d3b36]"
+                            class="additional-service-option aspect-square overflow-hidden rounded-2xl bg-white <?= $hasAddonImage ? 'flex flex-col' : 'p-4 flex flex-col justify-between' ?> text-left shadow-sm transition-all duration-200 border border-gray-200 hover:border-[#0d3b36]<?= $isInitiallyVisible ? '' : ' hidden' ?>"
                         >
-                            <span>
-                                <span class="block text-sm font-bold leading-tight text-[#0d3b36]"><?= $escape($additionalService['additional_service_name']) ?></span>
-                                <span class="mt-2 block text-[11px] text-gray-600">Tambahan untuk layanan utama yang dipilih.</span>
-                            </span>
-                            <span>
-                                <span class="block text-[10px] text-gray-400">Biaya tambahan</span>
-                                <span class="text-sm font-bold text-[#0d3b36]">Rp <?= number_format((float) $additionalService['additional_service_price'], 0, ',', '.') ?></span>
-                            </span>
+                            <?php if ($hasAddonImage): ?>
+                                <span class="booking-card-media">
+                                    <img
+                                        src="<?= $escape($addonImageUrl) ?>"
+                                        alt="<?= $escape($additionalService['additional_service_name']) ?>"
+                                        loading="lazy"
+                                    >
+                                </span>
+                                <span class="booking-card-body">
+                                    <span class="booking-card-title"><?= $escape($additionalService['additional_service_name']) ?></span>
+                                    <span class="booking-card-desc">Layanan tambahan</span>
+                                    <span class="booking-card-price-row">
+                                        <span class="booking-card-price-label">Tambahan</span>
+                                        <span class="booking-card-price">Rp <?= number_format((float) $additionalService['additional_service_price'], 0, ',', '.') ?></span>
+                                    </span>
+                                </span>
+                            <?php else: ?>
+                                <span>
+                                    <span class="block text-sm font-bold leading-tight text-[#0d3b36]"><?= $escape($additionalService['additional_service_name']) ?></span>
+                                    <span class="mt-2 block text-[11px] text-gray-600">Tambahan untuk layanan utama yang dipilih.</span>
+                                </span>
+                                <span>
+                                    <span class="block text-[10px] text-gray-400">Biaya tambahan</span>
+                                    <span class="text-sm font-bold text-[#0d3b36]">Rp <?= number_format((float) $additionalService['additional_service_price'], 0, ',', '.') ?></span>
+                                </span>
+                            <?php endif; ?>
                         </button>
                     <?php endforeach; ?>
+                </div>
+                <div class="services-actions" id="booking-addons-actions"<?= $matchingAddonTotal > 4 ? '' : ' hidden' ?>>
+                    <button
+                        type="button"
+                        id="booking-addons-toggle"
+                        class="button button-light button-small"
+                        aria-controls="additional-services-container"
+                        aria-expanded="false"
+                    >
+                        <span id="booking-addons-toggle-label">Muat lebih banyak<?= $matchingAddonTotal > 4 ? ' (' . ($matchingAddonTotal - 4) . ' lainnya)' : '' ?></span>
+                        <span class="material-symbols-rounded text-base" id="booking-addons-toggle-icon" aria-hidden="true">expand_more</span>
+                    </button>
                 </div>
                 <p id="additional-service-empty" class="hidden text-xs text-gray-500">Tidak ada layanan tambahan untuk layanan utama ini.</p>
             </section>

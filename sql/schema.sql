@@ -57,6 +57,7 @@ create table public.service (
     updated_at timestamp without time zone default current_timestamp not null,
     category varchar(20) default 'regular' not null,
     duration_minutes integer default 30 not null,
+    image_data text,
     constraint check_service_duration_minutes
         check (duration_minutes >= 15 and duration_minutes <= 60),
     constraint service_category_check
@@ -81,7 +82,7 @@ create table public.additional_service (
     service_id integer,
     additional_service_name varchar(255) not null,
     additional_service_price numeric(10,2) not null,
-    status public.service_status default 'active' not null
+    image_data text
 );
 
 create table public.reservation (
