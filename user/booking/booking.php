@@ -141,67 +141,82 @@ require __DIR__ . '/../../includes/header.php';
             >
 
             <!-- Service selection -->
-            <div class="max-w-4xl mx-auto grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+            <section class="max-w-4xl mx-auto w-full space-y-3" aria-label="Pilih layanan utama">
+                <div id="services-container" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
 
-                <?php if ($services === []): ?>
+                    <?php if ($services === []): ?>
 
-                    <p class="col-span-full rounded-xl bg-white p-5 text-sm text-gray-500">
-                        Belum ada layanan aktif yang dapat dipesan.
-                    </p>
+                        <p class="col-span-full rounded-xl bg-white p-5 text-sm text-gray-500">
+                            Belum ada layanan aktif yang dapat dipesan.
+                        </p>
 
-                <?php else: ?>
+                    <?php else: ?>
 
-                    <?php foreach ($services as $service): ?>
+                        <?php foreach ($services as $index => $service): ?>
 
-                        <?php
-                        $serviceId = (int) $service['service_id'];
-                        $isSelected = $serviceId === $selectedServiceId;
-                        ?>
+                            <?php
+                            $serviceId = (int) $service['service_id'];
+                            $isSelected = $serviceId === $selectedServiceId;
+                            ?>
 
-                        <button
-                            type="button"
-                            aria-pressed="<?= $isSelected ? 'true' : 'false' ?>"
-                            data-service-id="<?= $serviceId ?>"
-                            class="service-option aspect-square overflow-hidden rounded-2xl bg-white p-4 text-left shadow-sm transition-all duration-200 flex flex-col justify-between
-                            <?= $isSelected
-                                ? 'border-2 border-[#0d3b36]'
-                                : 'border border-gray-200 hover:border-[#0d3b36]' ?>"
-                        >
-                            <span>
-                                <span class="block text-sm font-bold leading-tight text-[#0d3b36]">
-                                    <?= $escape($service['service_name']) ?>
+                            <button
+                                type="button"
+                                aria-pressed="<?= $isSelected ? 'true' : 'false' ?>"
+                                data-service-id="<?= $serviceId ?>"
+                                class="service-option aspect-square overflow-hidden rounded-2xl bg-white p-4 text-left shadow-sm transition-all duration-200 flex flex-col justify-between
+                                <?= $isSelected
+                                    ? 'border-2 border-[#0d3b36]'
+                                    : 'border border-gray-200 hover:border-[#0d3b36]' ?><?= $index >= 4 ? ' hidden' : '' ?>"
+                            >
+                                <span>
+                                    <span class="block text-sm font-bold leading-tight text-[#0d3b36]">
+                                        <?= $escape($service['service_name']) ?>
+                                    </span>
+
+                                    <span class="mt-2 block text-[11px] text-gray-600">
+                                        <?= $escape($service['description'] ?: 'Layanan barber') ?>
+                                    </span>
+                                    <span class="mt-2 inline-flex rounded-full bg-[#e8f3ee] px-2.5 py-1 text-[10px] font-semibold text-[#0d3b36]">
+                                        <?= (int) $service['duration_minutes'] ?> menit
+                                    </span>
+
                                 </span>
 
-                                <span class="mt-2 block text-[11px] text-gray-600">
-                                    <?= $escape($service['description'] ?: 'Layanan barber') ?>
+                                <span>
+                                    <span class="block text-[10px] text-gray-400">
+                                        Biaya layanan
+                                    </span>
+
+                                    <span class="text-sm font-bold text-[#0d3b36]">
+                                        Rp <?= number_format(
+                                            (float) $service['price'],
+                                            0,
+                                            ',',
+                                            '.'
+                                        ) ?>
+                                    </span>
                                 </span>
-                                <span class="mt-2 inline-flex rounded-full bg-[#e8f3ee] px-2.5 py-1 text-[10px] font-semibold text-[#0d3b36]">
-                                    <?= (int) $service['duration_minutes'] ?> menit
-                                </span>
+                            </button>
 
-                            </span>
+                        <?php endforeach; ?>
 
-                            <span>
-                                <span class="block text-[10px] text-gray-400">
-                                    Biaya layanan
-                                </span>
+                    <?php endif; ?>
 
-                                <span class="text-sm font-bold text-[#0d3b36]">
-                                    Rp <?= number_format(
-                                        (float) $service['price'],
-                                        0,
-                                        ',',
-                                        '.'
-                                    ) ?>
-                                </span>
-                            </span>
-                        </button>
+                </div>
 
-                    <?php endforeach; ?>
-
-                <?php endif; ?>
-
-            </div>
+                <div class="services-actions" id="booking-services-actions"<?= count($services) > 4 ? '' : ' hidden' ?>>
+                    <button
+                        type="button"
+                        id="booking-services-toggle"
+                        class="button button-light button-small"
+                        aria-controls="services-container"
+                        aria-expanded="false"
+                    >
+                        <span id="booking-services-toggle-label">Muat lebih banyak<?= count($services) > 4 ? ' (' . (count($services) - 4) . ' lainnya)' : '' ?></span>
+                        <span class="material-symbols-rounded text-base" id="booking-services-toggle-icon" aria-hidden="true">expand_more</span>
+                    </button>
+                </div>
+            </section>
 
             <!-- Additional service selection -->
             <section class="max-w-4xl mx-auto w-full space-y-3" aria-labelledby="additional-service-title">
@@ -228,13 +243,26 @@ require __DIR__ . '/../../includes/header.php';
                             <span class="text-sm font-bold text-[#0d3b36]">Rp 0</span>
                         </span>
                     </button>
-                    <?php foreach ($additionalServices as $additionalService): ?>
+                    <?php
+                    $visibleAddonCount = 1;
+                    $matchingAddonTotal = 1;
+                    foreach ($additionalServices as $additionalService):
+                        $matchesInitialService = (int) $additionalService['service_id'] === $selectedServiceId;
+                        $isInitiallyVisible = false;
+                        if ($matchesInitialService) {
+                            $matchingAddonTotal++;
+                            if ($visibleAddonCount < 4) {
+                                $isInitiallyVisible = true;
+                                $visibleAddonCount++;
+                            }
+                        }
+                    ?>
                         <button
                             type="button"
                             aria-pressed="false"
                             data-additional-service-id="<?= (int) $additionalService['additional_service_id'] ?>"
                             data-service-id="<?= (int) $additionalService['service_id'] ?>"
-                            class="additional-service-option aspect-square overflow-hidden rounded-2xl bg-white p-4 text-left shadow-sm transition-all duration-200 flex flex-col justify-between border border-gray-200 hover:border-[#0d3b36]"
+                            class="additional-service-option aspect-square overflow-hidden rounded-2xl bg-white p-4 text-left shadow-sm transition-all duration-200 flex flex-col justify-between border border-gray-200 hover:border-[#0d3b36]<?= $isInitiallyVisible ? '' : ' hidden' ?>"
                         >
                             <span>
                                 <span class="block text-sm font-bold leading-tight text-[#0d3b36]"><?= $escape($additionalService['additional_service_name']) ?></span>
@@ -246,6 +274,18 @@ require __DIR__ . '/../../includes/header.php';
                             </span>
                         </button>
                     <?php endforeach; ?>
+                </div>
+                <div class="services-actions" id="booking-addons-actions"<?= $matchingAddonTotal > 4 ? '' : ' hidden' ?>>
+                    <button
+                        type="button"
+                        id="booking-addons-toggle"
+                        class="button button-light button-small"
+                        aria-controls="additional-services-container"
+                        aria-expanded="false"
+                    >
+                        <span id="booking-addons-toggle-label">Muat lebih banyak<?= $matchingAddonTotal > 4 ? ' (' . ($matchingAddonTotal - 4) . ' lainnya)' : '' ?></span>
+                        <span class="material-symbols-rounded text-base" id="booking-addons-toggle-icon" aria-hidden="true">expand_more</span>
+                    </button>
                 </div>
                 <p id="additional-service-empty" class="hidden text-xs text-gray-500">Tidak ada layanan tambahan untuk layanan utama ini.</p>
             </section>

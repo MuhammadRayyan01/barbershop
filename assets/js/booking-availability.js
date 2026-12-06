@@ -36,6 +36,23 @@
     const serviceButtons =
         document.querySelectorAll('.service-option');
 
+    const servicesContainer = document.getElementById('services-container');
+    const servicesActions = document.getElementById('booking-services-actions');
+    const servicesToggleButton = document.getElementById('booking-services-toggle');
+    const servicesToggleLabel = document.getElementById('booking-services-toggle-label');
+    const servicesToggleIcon = document.getElementById('booking-services-toggle-icon');
+
+    const addonsTitle = document.getElementById('additional-service-title');
+    const addonsActions = document.getElementById('booking-addons-actions');
+    const addonsToggleButton = document.getElementById('booking-addons-toggle');
+    const addonsToggleLabel = document.getElementById('booking-addons-toggle-label');
+    const addonsToggleIcon = document.getElementById('booking-addons-toggle-icon');
+
+    const BOOKING_PAGE_SIZE = 4;
+    let visibleServiceCount = BOOKING_PAGE_SIZE;
+    let visibleAdditionalCount = BOOKING_PAGE_SIZE;
+    let matchingAdditionalCount = 0;
+
     const csrfInput =
         bookingForm.querySelector('input[name="csrf_token"]');
 
@@ -209,10 +226,47 @@
         });
     }
 
-    function selectServiceButton(serviceId) {
-        serviceButtons.forEach(button => {
+    function renderServiceVisibility() {
+        if (!serviceButtons.length) {
+            if (servicesActions) servicesActions.hidden = true;
+            return;
+        }
+
+        const total = serviceButtons.length;
+        const shownCount = Math.min(visibleServiceCount, total);
+        serviceButtons.forEach((button, index) => {
+            button.classList.toggle('hidden', index >= shownCount);
+        });
+
+        if (servicesActions && servicesToggleButton) {
+            if (total > BOOKING_PAGE_SIZE) {
+                servicesActions.hidden = false;
+                const remaining = total - shownCount;
+                const isExpanded = remaining <= 0;
+                servicesToggleButton.setAttribute('aria-expanded', String(isExpanded));
+                if (servicesToggleLabel) {
+                    servicesToggleLabel.textContent = isExpanded
+                        ? 'Tampilkan lebih sedikit'
+                        : `Muat lebih banyak (${remaining} lainnya)`;
+                }
+                if (servicesToggleIcon) {
+                    servicesToggleIcon.textContent = isExpanded ? 'expand_less' : 'expand_more';
+                }
+            } else {
+                servicesActions.hidden = true;
+            }
+        }
+    }
+
+    function selectServiceButton(serviceId, ensureVisible = false) {
+        let selectedIndex = -1;
+        serviceButtons.forEach((button, index) => {
             const selected =
                 String(button.dataset.serviceId) === String(serviceId);
+
+            if (selected) {
+                selectedIndex = index;
+            }
 
             button.setAttribute('aria-pressed', selected ? 'true' : 'false');
 
@@ -235,31 +289,94 @@
                 );
             }
         });
+
+        if (ensureVisible && selectedIndex >= visibleServiceCount) {
+            visibleServiceCount = Math.ceil((selectedIndex + 1) / BOOKING_PAGE_SIZE) * BOOKING_PAGE_SIZE;
+        }
+        renderServiceVisibility();
     }
 
-    function updateAdditionalServices(serviceId, selectedId = '') {
+    servicesToggleButton?.addEventListener('click', () => {
+        const total = serviceButtons.length;
+        if (total <= BOOKING_PAGE_SIZE) return;
+        if (visibleServiceCount < total) {
+            visibleServiceCount = Math.min(visibleServiceCount + BOOKING_PAGE_SIZE, total);
+            renderServiceVisibility();
+        } else {
+            visibleServiceCount = BOOKING_PAGE_SIZE;
+            renderServiceVisibility();
+            if (servicesContainer && servicesContainer.getBoundingClientRect().top < 0) {
+                servicesContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        }
+    });
+
+    function updateAdditionalServices(serviceId, selectedId = '', options = {}) {
         if (!additionalServiceButtons.length) return;
 
+        if (options.resetPagination) {
+            visibleAdditionalCount = BOOKING_PAGE_SIZE;
+        }
+
+        const matchingButtons = [];
         let selectedIsAvailable = false;
         additionalServiceButtons.forEach(button => {
             const id = button.dataset.additionalServiceId || '';
             const optionServiceId = button.dataset.serviceId || '';
             if (!id) {
-                button.classList.remove('hidden');
+                matchingButtons.push(button);
                 if (!selectedId) selectedIsAvailable = true;
                 return;
             }
 
             const available = String(optionServiceId) === String(serviceId);
-            button.classList.toggle('hidden', !available);
-            if (available && String(id) === String(selectedId)) {
-                selectedIsAvailable = true;
+            if (available) {
+                matchingButtons.push(button);
+                if (String(id) === String(selectedId)) {
+                    selectedIsAvailable = true;
+                }
+            } else {
+                button.classList.add('hidden');
             }
         });
 
         const activeId = selectedIsAvailable ? String(selectedId || '') : '';
         if (selectedAdditionalServiceInput) {
             selectedAdditionalServiceInput.value = activeId;
+        }
+
+        if (options.ensureVisible && activeId) {
+            const selectedIndex = matchingButtons.findIndex(
+                button => (button.dataset.additionalServiceId || '') === activeId
+            );
+            if (selectedIndex >= visibleAdditionalCount) {
+                visibleAdditionalCount = Math.ceil((selectedIndex + 1) / BOOKING_PAGE_SIZE) * BOOKING_PAGE_SIZE;
+            }
+        }
+
+        matchingAdditionalCount = matchingButtons.length;
+        const shownCount = Math.min(visibleAdditionalCount, matchingAdditionalCount);
+        matchingButtons.forEach((button, index) => {
+            button.classList.toggle('hidden', index >= shownCount);
+        });
+
+        if (addonsActions && addonsToggleButton) {
+            if (matchingAdditionalCount > BOOKING_PAGE_SIZE) {
+                addonsActions.hidden = false;
+                const remaining = matchingAdditionalCount - shownCount;
+                const isExpanded = remaining <= 0;
+                addonsToggleButton.setAttribute('aria-expanded', String(isExpanded));
+                if (addonsToggleLabel) {
+                    addonsToggleLabel.textContent = isExpanded
+                        ? 'Tampilkan lebih sedikit'
+                        : `Muat lebih banyak (${remaining} lainnya)`;
+                }
+                if (addonsToggleIcon) {
+                    addonsToggleIcon.textContent = isExpanded ? 'expand_less' : 'expand_more';
+                }
+            } else {
+                addonsActions.hidden = true;
+            }
         }
 
         additionalServiceButtons.forEach(button => {
@@ -271,8 +388,8 @@
                 : ['border', 'border-gray-200']));
         });
 
-        const hasOptions = Array.from(additionalServiceButtons).some(
-            button => button.dataset.additionalServiceId && !button.classList.contains('hidden')
+        const hasOptions = matchingButtons.some(
+            button => Boolean(button.dataset.additionalServiceId)
         );
         document.getElementById('additional-service-empty')?.classList.toggle('hidden', hasOptions);
         additionalServiceButtons.forEach(button => {
@@ -280,6 +397,21 @@
         });
         updateSummary();
     }
+
+    addonsToggleButton?.addEventListener('click', () => {
+        if (matchingAdditionalCount <= BOOKING_PAGE_SIZE) return;
+        const currentAddonId = selectedAdditionalServiceInput?.value || '';
+        if (visibleAdditionalCount < matchingAdditionalCount) {
+            visibleAdditionalCount = Math.min(visibleAdditionalCount + BOOKING_PAGE_SIZE, matchingAdditionalCount);
+            updateAdditionalServices(state.serviceId, currentAddonId);
+        } else {
+            visibleAdditionalCount = BOOKING_PAGE_SIZE;
+            updateAdditionalServices(state.serviceId, currentAddonId);
+            if (addonsTitle && addonsTitle.getBoundingClientRect().top < 0) {
+                addonsTitle.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        }
+    });
 
     additionalServiceButtons.forEach(button => {
         button.addEventListener('click', () => {
@@ -580,7 +712,10 @@
         state.time = formatTime(hold.start_time);
         state.slotId = String(hold.slot_id);
         state.serviceId = String(hold.service_id);
-        updateAdditionalServices(state.serviceId, hold.additional_service_id || '');
+        updateAdditionalServices(state.serviceId, hold.additional_service_id || '', {
+            resetPagination: true,
+            ensureVisible: true
+        });
 
         if (customerMessageInput) {
             customerMessageInput.value = hold.customer_message || '';
@@ -599,7 +734,7 @@
             selectedSlotInput.value = state.slotId;
         }
 
-        selectServiceButton(state.serviceId);
+        selectServiceButton(state.serviceId, true);
 
         saveHoldToSession(hold);
 
@@ -632,7 +767,7 @@
             }
 
             selectServiceButton(state.serviceId);
-            updateAdditionalServices(state.serviceId);
+            updateAdditionalServices(state.serviceId, '', { resetPagination: true });
             updateContinueButton();
         });
     });
@@ -645,7 +780,8 @@
         ? String(initialServiceId)
         : '';
 
-    updateAdditionalServices(state.serviceId);
+    renderServiceVisibility();
+    updateAdditionalServices(state.serviceId, '', { resetPagination: true });
 
 
     // Retrieve availability
