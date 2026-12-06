@@ -41,6 +41,20 @@
     title.textContent = service.service_name || 'Layanan';
     const description = document.createElement('p');
     description.textContent = service.description || 'Detail layanan tersedia saat melakukan reservasi.';
+    let middle = null;
+    if (service.image_url) {
+      middle = document.createElement('div');
+      middle.className = 'service-card-main';
+      const thumb = document.createElement('img');
+      thumb.className = 'service-card-thumb';
+      thumb.src = service.image_url;
+      thumb.alt = service.service_name || 'Foto layanan';
+      thumb.loading = 'lazy';
+      const copy = document.createElement('div');
+      copy.className = 'service-card-copy';
+      copy.append(title, description);
+      middle.append(thumb, copy);
+    }
     const bottom = document.createElement('div');
     bottom.className = 'service-bottom';
     const label = document.createElement('span');
@@ -49,7 +63,11 @@
     link.href = bookingUrl;
     link.textContent = 'Pilih layanan →';
     bottom.append(label, link);
-    card.append(top, title, description, bottom);
+    if (middle) {
+      card.append(top, middle, bottom);
+    } else {
+      card.append(top, title, description, bottom);
+    }
     return card;
   };
 

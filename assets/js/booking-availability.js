@@ -174,8 +174,11 @@
             const selectedAddon = document.querySelector(
                 '.additional-service-option[aria-pressed="true"]'
             );
+            const addonName = selectedAddon?.dataset.additionalServiceName
+                || selectedAddon?.querySelector('.booking-card-title, .text-sm.font-bold')?.textContent.trim()
+                || 'Dipilih';
             const addonSummary = selectedAddon?.dataset.additionalServiceId
-                ? ` Layanan tambahan: ${selectedAddon.querySelector('.text-sm.font-bold')?.textContent.trim() || 'Dipilih'}.`
+                ? ` Layanan tambahan: ${addonName}.`
                 : '';
             summaryText.textContent = dateSummary + addonSummary;
         }
