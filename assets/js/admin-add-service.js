@@ -45,3 +45,51 @@ if (additionalNameInput && additionalNameInput.form) {
     }
   });
 }
+
+function bindImagePreview(inputId, previewId, clearId) {
+  const input = document.getElementById(inputId);
+  const preview = document.getElementById(previewId);
+  const clearBtn = document.getElementById(clearId);
+  if (!input || !preview) return;
+
+  const renderEmpty = () => {
+    preview.replaceChildren();
+    const icon = document.createElement('span');
+    icon.className = 'material-symbols-outlined text-[24px] text-slate-400';
+    icon.textContent = 'image';
+    preview.append(icon);
+    if (clearBtn) clearBtn.classList.add('hidden');
+  };
+
+  input.addEventListener('change', () => {
+    const file = input.files && input.files[0];
+    if (!file) {
+      renderEmpty();
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      input.value = '';
+      renderEmpty();
+      alert('Ukuran foto maksimal 2 MB.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      preview.replaceChildren();
+      const img = document.createElement('img');
+      img.src = String(reader.result || '');
+      img.alt = 'Preview foto';
+      preview.append(img);
+      if (clearBtn) clearBtn.classList.remove('hidden');
+    };
+    reader.readAsDataURL(file);
+  });
+
+  clearBtn?.addEventListener('click', () => {
+    input.value = '';
+    renderEmpty();
+  });
+}
+
+bindImagePreview('f-image', 'f-image-preview', 'f-image-clear');
+bindImagePreview('additional-service-image', 'additional-image-preview', 'additional-image-clear');
