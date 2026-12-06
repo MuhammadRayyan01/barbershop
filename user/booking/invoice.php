@@ -82,7 +82,7 @@ $date = $reservation ? new DateTimeImmutable((string) $reservation['slot_date'],
       <div class="text-center">
         <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#0d3b36] text-xl font-bold text-white">P</span>
         <h1 class="mt-3 text-xl font-extrabold">Pemon Barbershop</h1>
-        <p class="mt-1 text-xs text-gray-500">Jl. Senopati No. 42, Kebayoran Baru, Jakarta Selatan</p>
+        <p class="mt-1 text-xs text-gray-500">Ruko, Jl. Bukit Cemara Tidar No.A-5A, Karangbesuki, Kec. Sukun, Kota Malang, Jawa Timur 65149</p>
         <p class="mt-5 text-2xl font-extrabold">Rp <?= number_format((float) $reservation['total_payment'], 0, ',', '.') ?></p>
         <span class="mt-2 inline-flex rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">Nota reservasi</span>
       </div>

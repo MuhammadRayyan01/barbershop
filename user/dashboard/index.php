@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../../backend/config/session.php';
 require_once __DIR__ . '/../../backend/config/csrf.php';
+require_once __DIR__ . '/../../backend/config/booking.php';
 
 $userId = $_SESSION['user_id'] ?? null;
 
@@ -12,6 +13,8 @@ if(!is_int($userId) || $userId < 1){
 }
 
 $csrfToken = getCsrfToken();
+$openingTime = substr(BOOKING_OPENING_TIME, 0, 5);
+$closingTime = substr(BOOKING_CLOSING_TIME, 0, 5);
 
 // Page-specific settings used by includes/header.php and includes/footer.php
 $userPageTitle = 'Dashboard Pelanggan | Pemon Barbershop';
@@ -40,27 +43,22 @@ require_once __DIR__ . '/../../includes/header.php';
 
     <section class="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-gray-100 space-y-6" aria-labelledby="dashboard-title">
         <div id="tour-welcome">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-                <span class="inline-flex items-center gap-2 bg-[#e2efe8] text-[#0d3b36] text-xs font-semibold px-3 py-1 rounded-full">
-                    <span aria-hidden="true">●</span>
-                    IKHTISAR AKUN
-                </span>
+            <div class="flex items-start justify-between gap-3">
+                <h1 id="dashboard-title" class="text-2xl sm:text-3xl font-extrabold text-[#0d3b36] leading-tight">
+                    Selamat datang kembali,
+                    <span id="dashboard-nama">Memuat...</span>
+                </h1>
 
                 <button
                     type="button"
                     id="restart-dashboard-tour-btn"
-                    class="dashboard-tour-help-btn"
+                    class="dashboard-tour-help-btn shrink-0"
                     aria-label="Buka panduan dashboard"
                 >
                     <span class="material-symbols-rounded dashboard-tour-help-icon" aria-hidden="true">help</span>
                     <span>Panduan</span>
                 </button>
             </div>
-
-            <h1 id="dashboard-title" class="mt-4 text-2xl sm:text-3xl font-extrabold text-[#0d3b36] leading-tight">
-                Selamat datang kembali,
-                <span id="dashboard-nama">Memuat...</span>
-            </h1>
 
             <p class="mt-2 text-gray-600 text-sm leading-relaxed">
                 Lihat reservasi Anda dan kelola jadwal kunjungan di Pemon Barbershop.
@@ -115,12 +113,19 @@ require_once __DIR__ . '/../../includes/header.php';
         </div>
     </section>
 
-    <div class="bg-[#eaf4ef] border border-[#d2e8dd] rounded-2xl p-6 flex flex-col md:flex-row justify-between items-center gap-4">
+    <div class="bg-[#eaf4ef] border border-[#d2e8dd] rounded-2xl p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-            <h3 class="font-bold text-[#0d3b36] text-sm">◎ &nbsp;Studio Senopati, Jakarta Selatan</h3>
-            <p class="text-xs text-gray-600 mt-1">◷ &nbsp;Buka Setiap Hari: 10:00 - 21:00 WIB</p>
+            <h3 class="font-bold text-[#0d3b36] text-sm">
+                <a href="https://maps.app.goo.gl/GWiAjJrE6QD5EZrFA" target="_blank" rel="noopener noreferrer" class="hover:underline">
+                    ◎ &nbsp;PEMON3Barbershop
+                </a>
+            </h3>
+            <p class="text-xs text-gray-600 mt-1">
+                Ruko, Jl. Bukit Cemara Tidar No.A-5A, Karangbesuki, Kec. Sukun, Kota Malang, Jawa Timur 65149
+            </p>
+            <p class="text-xs text-gray-600 mt-1">◷ &nbsp;Buka Setiap Hari: <?= htmlspecialchars($openingTime, ENT_QUOTES, 'UTF-8') ?> - <?= htmlspecialchars($closingTime, ENT_QUOTES, 'UTF-8') ?> WIB</p>
         </div>
-        <a href="../booking/booking.php" class="bg-[#0d3b36] hover:bg-[#082724] text-white font-semibold text-sm px-6 py-3 rounded-xl transition flex items-center gap-2">
+        <a href="../booking/booking.php" class="shrink-0 whitespace-nowrap bg-[#0d3b36] hover:bg-[#082724] text-white font-semibold text-sm px-6 py-3 rounded-xl transition flex items-center gap-2">
             Mulai Reservasi Sekarang <span aria-hidden="true">&rarr;</span>
         </a>
     </div>
