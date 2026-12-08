@@ -148,6 +148,7 @@
                             'Gunakan menu navigasi ini untuk berpindah antar halaman utama:' +
                             '<ul class="pemon-tour-list">' +
                             '<li><strong>Dashboard</strong>: ringkasan akun dan reservasi terdekat Anda.</li>' +
+                            '<li><strong>Layanan</strong>: lihat informasi layanan, durasi, harga, dan layanan tambahan.</li>' +
                             '<li><strong>Jadwal</strong>: cek ketersediaan tanggal dan jam barber.</li>' +
                             '<li><strong>Reservasi</strong>: lihat semua reservasi aktif serta riwayat kunjungan Anda.</li>' +
                             '</ul>',

@@ -7,6 +7,7 @@ $assetPrefix = $userAssetPrefix ?? '../../';
 $bodyClass = $userBodyClass ?? 'min-h-screen bg-[#f4f7f5] text-[#0d3b36]';
 $showProfileEdit = $userShowProfileEdit ?? false;
 $dashboardUrl = $assetPrefix . 'user/dashboard/index.php';
+$servicesUrl = $assetPrefix . 'user/dashboard/services.php';
 $scheduleUrl = $assetPrefix . 'user/dashboard/schedule.php';
 $reservationsUrl = $assetPrefix . 'user/dashboard/reservations.php';
 $bookingUrl = $assetPrefix . 'user/booking/booking.php';
@@ -33,6 +34,7 @@ $isLoggedIn = isset($_SESSION['user_id']);
 
     <nav class="order-last flex w-full items-center justify-center gap-4 border-t border-gray-200/70 pt-3 text-xs font-medium sm:order-none sm:w-auto sm:justify-start sm:border-0 sm:pt-0 sm:text-sm sm:gap-5" aria-label="Navigasi utama">
       <a href="<?= htmlspecialchars($dashboardUrl, ENT_QUOTES, 'UTF-8') ?>" <?= $activePage === 'dashboard' ? 'aria-current="page"' : '' ?> class="<?= $activePage === 'dashboard' ? 'font-semibold text-[#0d3b36]' : 'text-gray-600 hover:text-[#0d3b36]' ?>">Dashboard</a>
+      <a href="<?= htmlspecialchars($servicesUrl, ENT_QUOTES, 'UTF-8') ?>" <?= $activePage === 'services' ? 'aria-current="page"' : '' ?> class="<?= $activePage === 'services' ? 'font-semibold text-[#0d3b36]' : 'text-gray-600 hover:text-[#0d3b36]' ?>">Layanan</a>
       <a href="<?= htmlspecialchars($scheduleUrl, ENT_QUOTES, 'UTF-8') ?>" <?= $activePage === 'schedule' ? 'aria-current="page"' : '' ?> class="<?= $activePage === 'schedule' ? 'font-semibold text-[#0d3b36]' : 'text-gray-600 hover:text-[#0d3b36]' ?>">Jadwal</a>
       <a href="<?= htmlspecialchars($reservationsUrl, ENT_QUOTES, 'UTF-8') ?>" <?= $activePage === 'reservations' ? 'aria-current="page"' : '' ?> class="<?= $activePage === 'reservations' ? 'font-semibold text-[#0d3b36]' : 'text-gray-600 hover:text-[#0d3b36]' ?>">Reservasi</a>
     </nav>
