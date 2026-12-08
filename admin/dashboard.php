@@ -445,7 +445,7 @@ $adminPageScript = '../assets/js/admin-dashboard.js';
                   <div class="flex flex-wrap justify-end gap-2">
                     <button type="button" data-act="detail" class="rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-indigo-100">Detail</button>
                     <?php if ($canHandleUpcoming): ?>
-                      <button type="button" class="open-reschedule rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100" data-reservation-id="<?= (int) $reservation['reservation_id'] ?>" data-customer="<?= $escape($reservation['full_name']) ?>" data-current="<?= $escape($reservationStart->format('d/m/Y H:i')) ?>">Reschedule</button>
+                      <button type="button" class="open-reschedule rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100" data-reservation-id="<?= (int) $reservation['reservation_id'] ?>" data-customer="<?= $escape($reservation['full_name']) ?>" data-current="<?= $escape($reservationStart->format('d/m/Y H:i')) ?>" data-current-date="<?= $escape($reservationStart->format('Y-m-d')) ?>" data-current-hour="<?= $escape($reservationStart->format('H')) ?>">Reschedule</button>
                       <button type="button" class="cancel-affected-reservation rounded-lg bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60" data-reservation-id="<?= (int) $reservation['reservation_id'] ?>" data-customer="<?= $escape($reservation['full_name']) ?>">Refund</button>
                     <?php elseif (!$cancelled && !$paid && !$refunded): ?>
                       <button type="button" data-act="pay" class="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white">Catat Tunai</button>
@@ -482,31 +482,76 @@ $adminPageScript = '../assets/js/admin-dashboard.js';
     </section>
 
     <input id="admin-dashboard-csrf" type="hidden" value="<?= $escape($csrfToken) ?>">
-    <dialog id="reschedule-dialog" class="w-[min(94vw,32rem)] rounded-2xl p-0 shadow-2xl backdrop:bg-slate-900/40">
-      <form id="reschedule-form" class="space-y-5 p-6">
-        <div>
-          <p class="text-xs font-semibold uppercase tracking-wider text-emerald-800">Penanganan reservasi</p>
-          <h2 class="mt-1 text-xl font-bold">Reschedule jadwal</h2>
-          <p id="reschedule-customer" class="mt-2 text-sm text-slate-600"></p>
-          <p id="reschedule-current" class="text-sm text-slate-500"></p>
-        </div>
-        <input id="reschedule-id" type="hidden">
-        <label class="block text-sm font-semibold">Tanggal baru
-          <input id="reschedule-date" type="date" required min="<?= $escape($today->format('Y-m-d')) ?>" class="mt-2 block w-full rounded-xl border border-slate-200 px-3 py-3 font-normal">
-        </label>
-        <label class="block text-sm font-semibold">Slot yang tersedia
-          <select id="reschedule-slot" required disabled class="mt-2 block w-full rounded-xl border border-slate-200 bg-white px-3 py-3 font-normal"><option value="">Pilih tanggal terlebih dahulu</option></select>
-        </label>
-        <label class="block text-sm font-semibold">Catatan kendala
-          <input id="reschedule-reason" maxlength="500" value="Kendala operasional" class="mt-2 block w-full rounded-xl border border-slate-200 px-3 py-3 font-normal">
-        </label>
-        <label class="flex items-start gap-3 text-sm text-slate-700"><input id="reschedule-consent" type="checkbox" required class="mt-1 accent-[#0d3b36]">Saya sudah menghubungi pelanggan dan pelanggan menyetujui jadwal baru ini.</label>
-        <p id="reschedule-message" role="status" aria-live="polite" class="hidden rounded-xl px-4 py-3 text-sm"></p>
-        <div class="flex justify-end gap-3">
-          <button type="button" id="close-reschedule" class="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700">Kembali</button>
-          <button id="submit-reschedule" type="submit" disabled class="rounded-xl bg-[#0d3b36] px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:bg-slate-300">Pindahkan reservasi</button>
-        </div>
-      </form>
+    <dialog id="reschedule-dialog" class="w-[min(96vw,82rem)] max-h-[92vh] overflow-hidden rounded-2xl bg-white p-0 text-[#0d3b36] shadow-2xl backdrop:bg-slate-900/40">
+      <div class="grid max-h-[92vh] overflow-y-auto lg:grid-cols-[22.5rem_minmax(0,1fr)] lg:overflow-hidden">
+        <form id="reschedule-form" class="space-y-5 bg-white p-6 lg:max-h-[92vh] lg:overflow-y-auto lg:border-r lg:border-slate-100">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-emerald-800">Penanganan reservasi</p>
+            <h2 class="mt-1 text-xl font-bold text-slate-900">Reschedule jadwal</h2>
+            <p id="reschedule-customer" class="mt-2 text-sm text-slate-600"></p>
+            <p id="reschedule-current" class="text-sm text-slate-500"></p>
+          </div>
+          <input id="reschedule-id" type="hidden">
+          <label class="block text-sm font-semibold text-slate-900">Tanggal baru
+            <input id="reschedule-date" type="date" required min="<?= $escape($today->format('Y-m-d')) ?>" class="mt-2 block w-full rounded-xl border border-slate-200 px-3 py-3 font-normal text-slate-800">
+          </label>
+          <label class="block text-sm font-semibold text-slate-900">Slot yang tersedia
+            <select id="reschedule-slot" required disabled class="mt-2 block w-full rounded-xl border border-slate-200 bg-white px-3 py-3 font-normal text-slate-800"><option value="">Pilih tanggal terlebih dahulu</option></select>
+            <span class="mt-1.5 block text-xs font-normal text-slate-500">Klik tanggal dan jam pada kalender di sebelah kanan untuk memilih slot pengganti.</span>
+          </label>
+          <label class="block text-sm font-semibold text-slate-900">Catatan kendala
+            <input id="reschedule-reason" maxlength="500" value="Kendala operasional" class="mt-2 block w-full rounded-xl border border-slate-200 px-3 py-3 font-normal text-slate-800">
+          </label>
+          <label class="flex items-start gap-3 text-sm text-slate-700"><input id="reschedule-consent" type="checkbox" required class="mt-1 accent-[#0d3b36]">Saya sudah menghubungi pelanggan dan pelanggan menyetujui jadwal baru ini.</label>
+          <p id="reschedule-message" role="status" aria-live="polite" class="hidden rounded-xl px-4 py-3 text-sm"></p>
+          <div class="flex justify-end gap-3 pt-1">
+            <button type="button" id="close-reschedule" class="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Kembali</button>
+            <button id="submit-reschedule" type="submit" disabled class="rounded-xl bg-[#0d3b36] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#082724] disabled:cursor-not-allowed disabled:bg-slate-300">Pindahkan reservasi</button>
+          </div>
+        </form>
+
+        <section aria-label="Kalender ketersediaan jadwal pengganti" class="flex min-w-0 flex-col bg-[#fafafa] lg:max-h-[92vh] lg:overflow-hidden">
+          <div class="flex items-start justify-between gap-3 border-b border-slate-100 bg-white px-5 py-4">
+            <div>
+              <p class="text-[11px] font-semibold uppercase tracking-widest text-slate-500">Ketersediaan Reservasi</p>
+              <h3 class="mt-0.5 text-lg font-extrabold text-[#0d3b36]">Kalender Jadwal Pengganti</h3>
+              <p class="mt-0.5 text-xs text-slate-500">Lihat jam yang masih memiliki kapasitas barber. Jumlah mencakup reservasi aktif dan pembayaran yang sedang diproses.</p>
+            </div>
+            <button type="button" id="close-reschedule-top" class="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700" aria-label="Tutup jendela reschedule">
+              <span class="material-symbols-outlined">close</span>
+            </button>
+          </div>
+
+          <div class="grid min-h-0 flex-1 overflow-y-auto xl:grid-cols-[1.15fr_0.85fr] xl:overflow-hidden">
+            <div class="bg-[#fafafa] p-5 xl:overflow-y-auto">
+              <div class="mb-4 flex items-center justify-between gap-2">
+                <button type="button" id="reschedule-cal-prev" class="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-[#0d3b36] hover:bg-gray-50 disabled:cursor-not-allowed disabled:border-gray-100 disabled:bg-gray-50 disabled:text-gray-300" aria-label="Bulan sebelumnya">&larr;</button>
+                <h4 id="reschedule-cal-month" class="text-base font-bold text-[#0d3b36]">Memuat kalender…</h4>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" id="reschedule-cal-next" class="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-[#0d3b36] hover:bg-gray-50 disabled:cursor-not-allowed disabled:border-gray-100 disabled:bg-gray-50 disabled:text-gray-300" aria-label="Bulan berikutnya">&rarr;</button>
+                  <button type="button" id="reschedule-cal-today" class="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-[#0d3b36] hover:bg-gray-50">Hari ini</button>
+                </div>
+              </div>
+
+              <div class="mb-2.5 grid grid-cols-7 gap-1.5 text-center text-xs font-semibold text-gray-500">
+                <span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span><span>Min</span>
+              </div>
+              <div id="reschedule-cal-grid" class="grid grid-cols-7 gap-1.5" aria-live="polite">
+                <div class="col-span-7 rounded-xl border border-gray-100 bg-white px-4 py-10 text-center text-xs text-gray-500">Memuat ketersediaan kalender…</div>
+              </div>
+              <p id="reschedule-cal-error" role="alert" class="mt-4 hidden rounded-xl bg-red-50 px-4 py-3 text-xs text-red-700"></p>
+              <p class="mt-4 text-xs text-gray-500">Jadwal tersedia setiap satu jam. Kapasitas mengikuti jumlah barber yang bertugas.</p>
+            </div>
+
+            <div class="border-t border-slate-100 bg-white p-5 xl:border-l xl:border-t-0 xl:overflow-y-auto">
+              <p class="text-[11px] font-semibold uppercase tracking-widest text-gray-500">Pilihan waktu</p>
+              <h4 id="reschedule-cal-date-label" class="mt-1 text-base font-bold text-[#0d3b36]">Memuat tanggal…</h4>
+              <p id="reschedule-cal-slot-summary" class="mt-1 text-xs text-gray-500">Memuat ketersediaan jadwal…</p>
+              <div id="reschedule-cal-slots" class="mt-4 space-y-2.5" aria-live="polite"></div>
+            </div>
+          </div>
+        </section>
+      </div>
     </dialog>
   </main>
 
