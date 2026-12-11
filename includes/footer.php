@@ -1,4 +1,4 @@
-  <?php if (in_array($userActivePage ?? '', ['dashboard', 'schedule'], true)): ?>
+  <?php if (in_array($userActivePage ?? '', ['dashboard', 'services', 'schedule'], true)): ?>
     <a class="whatsapp-float" style="position:fixed;right:20px;bottom:20px;z-index:50;display:inline-flex;align-items:center;gap:8px;padding:12px 20px;border-radius:9999px;background:#25D366;color:#fff;font-size:14px;font-weight:700;box-shadow:0 10px 25px rgba(0,0,0,.18)" href="https://wa.me/6282313128282" target="_blank" rel="noopener noreferrer" aria-label="Chat Pemon Barbershop di WhatsApp">
       <span aria-hidden="true" class="text-xl leading-none">✆</span><span>WhatsApp</span>
     </a>

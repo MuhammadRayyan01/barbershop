@@ -19,6 +19,7 @@ $assetPrefix = $userAssetPrefix ?? '../../';
 $headerBodyClass = $userBodyClass ?? 'min-h-screen bg-[#f4f7f5] p-4 text-[#0d3b36] sm:p-6 flex flex-col';
 
 $dashboardUrl = $assetPrefix . 'user/dashboard/index.php';
+$servicesUrl = $assetPrefix . 'user/dashboard/services.php';
 $scheduleUrl = $assetPrefix . 'user/dashboard/schedule.php';
 $reservationsUrl = $assetPrefix . 'user/dashboard/reservations.php';
 $loginUrl = $assetPrefix . 'user/login.php';
@@ -58,6 +59,7 @@ $headerNavLink = static function (string $key, string $label, string $url) use (
 
     <nav id="tour-nav-menu" class="order-last flex w-full items-center justify-center gap-4 border-t border-gray-200/70 pt-3 text-xs font-medium sm:order-none sm:w-auto sm:justify-start sm:border-0 sm:pt-0 sm:text-sm sm:gap-5" aria-label="Navigasi utama">
       <?= $headerNavLink('dashboard', 'Dashboard', $dashboardUrl) ?>
+      <?= $headerNavLink('services', 'Layanan', $servicesUrl) ?>
       <?= $headerNavLink('schedule', 'Jadwal', $scheduleUrl) ?>
       <?= $headerNavLink('reservations', 'Reservasi', $reservationsUrl) ?>
     </nav>

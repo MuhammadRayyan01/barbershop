@@ -58,8 +58,38 @@ try {
     error_log('Booking additional service list error: ' . $e->getMessage());
     $pageError = 'Daftar layanan tambahan gagal dimuat.';
 }
-// Default selected service
+// Default selected service (supports pre-selection via ?service_id=&additional_service_id=)
+$requestedServiceId = filter_var($_GET['service_id'] ?? null, FILTER_VALIDATE_INT);
+$requestedAddonId = filter_var($_GET['additional_service_id'] ?? null, FILTER_VALIDATE_INT);
 $selectedServiceId = (int) ($services[0]['service_id'] ?? 0);
+$selectedServiceIndex = 0;
+
+if ($requestedServiceId !== false && $requestedServiceId > 0) {
+    foreach ($services as $idx => $serviceRow) {
+        if ((int) $serviceRow['service_id'] === $requestedServiceId) {
+            $selectedServiceId = $requestedServiceId;
+            $selectedServiceIndex = $idx;
+            break;
+        }
+    }
+}
+
+$initialVisibleServices = $selectedServiceIndex >= 4
+    ? (int) (ceil(($selectedServiceIndex + 1) / 4) * 4)
+    : 4;
+
+$selectedAdditionalServiceId = '';
+if ($requestedAddonId !== false && $requestedAddonId > 0 && $selectedServiceId > 0) {
+    foreach ($additionalServices as $addonRow) {
+        if (
+            (int) $addonRow['additional_service_id'] === $requestedAddonId
+            && (int) $addonRow['service_id'] === $selectedServiceId
+        ) {
+            $selectedAdditionalServiceId = (string) $requestedAddonId;
+            break;
+        }
+    }
+}
 
 $userPageTitle = 'Booking | Pemon Barbershop';
 $userActivePage = 'booking';
@@ -120,7 +150,7 @@ require __DIR__ . '/../../includes/header.php';
                 type="hidden"
                 name="additional_service_id"
                 id="selected-additional-service-id"
-                value=""
+                value="<?= $escape($selectedAdditionalServiceId) ?>"
             >
 
             <input
@@ -158,7 +188,7 @@ require __DIR__ . '/../../includes/header.php';
                                 class="service-option aspect-square overflow-hidden rounded-2xl bg-white <?= $hasServiceImage ? 'flex flex-col' : 'p-4 flex flex-col justify-between' ?> text-left shadow-sm transition-all duration-200
                                 <?= $isSelected
                                     ? 'border-2 border-[#0d3b36]'
-                                    : 'border border-gray-200 hover:border-[#0d3b36]' ?><?= $index >= 4 ? ' hidden' : '' ?>"
+                                    : 'border border-gray-200 hover:border-[#0d3b36]' ?><?= $index >= $initialVisibleServices ? ' hidden' : '' ?>"
                             >
                                 <?php if ($hasServiceImage): ?>
                                     <span class="booking-card-media">
@@ -254,10 +284,10 @@ require __DIR__ . '/../../includes/header.php';
                 <div id="additional-services-container" class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                     <button
                         type="button"
-                        aria-pressed="true"
+                        aria-pressed="<?= $selectedAdditionalServiceId === '' ? 'true' : 'false' ?>"
                         data-additional-service-id=""
                         data-service-id=""
-                        class="additional-service-option aspect-square overflow-hidden rounded-2xl bg-white p-4 text-left shadow-sm transition-all duration-200 flex flex-col justify-between border-2 border-[#0d3b36]"
+                        class="additional-service-option aspect-square overflow-hidden rounded-2xl bg-white p-4 text-left shadow-sm transition-all duration-200 flex flex-col justify-between <?= $selectedAdditionalServiceId === '' ? 'border-2 border-[#0d3b36]' : 'border border-gray-200 hover:border-[#0d3b36]' ?>"
                     >
                         <span>
                             <span class="block text-sm font-bold leading-tight text-[#0d3b36]">Tanpa Tambahan</span>
@@ -283,14 +313,19 @@ require __DIR__ . '/../../includes/header.php';
                         }
                         $addonImageUrl = $additionalService['image_url'] ?? null;
                         $hasAddonImage = is_string($addonImageUrl) && $addonImageUrl !== '';
+                        $isAddonSelected = $selectedAdditionalServiceId !== ''
+                            && (string) $additionalService['additional_service_id'] === $selectedAdditionalServiceId;
+                        if ($isAddonSelected) {
+                            $isInitiallyVisible = true;
+                        }
                     ?>
                         <button
                             type="button"
-                            aria-pressed="false"
+                            aria-pressed="<?= $isAddonSelected ? 'true' : 'false' ?>"
                             data-additional-service-id="<?= (int) $additionalService['additional_service_id'] ?>"
                             data-additional-service-name="<?= $escape($additionalService['additional_service_name']) ?>"
                             data-service-id="<?= (int) $additionalService['service_id'] ?>"
-                            class="additional-service-option aspect-square overflow-hidden rounded-2xl bg-white <?= $hasAddonImage ? 'flex flex-col' : 'p-4 flex flex-col justify-between' ?> text-left shadow-sm transition-all duration-200 border border-gray-200 hover:border-[#0d3b36]<?= $isInitiallyVisible ? '' : ' hidden' ?>"
+                            class="additional-service-option aspect-square overflow-hidden rounded-2xl bg-white <?= $hasAddonImage ? 'flex flex-col' : 'p-4 flex flex-col justify-between' ?> text-left shadow-sm transition-all duration-200 <?= $isAddonSelected ? 'border-2 border-[#0d3b36]' : 'border border-gray-200 hover:border-[#0d3b36]' ?><?= $isInitiallyVisible ? '' : ' hidden' ?>"
                         >
                             <?php if ($hasAddonImage): ?>
                                 <span class="booking-card-media">

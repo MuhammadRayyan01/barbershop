@@ -805,13 +805,18 @@
     const initialServiceId = Number(
         selectedServiceInput?.value || 0
     );
+    const initialAdditionalServiceId =
+        selectedAdditionalServiceInput?.value || '';
 
     state.serviceId = initialServiceId > 0
         ? String(initialServiceId)
         : '';
 
-    renderServiceVisibility();
-    updateAdditionalServices(state.serviceId, '', { resetPagination: true });
+    selectServiceButton(state.serviceId, true);
+    updateAdditionalServices(state.serviceId, initialAdditionalServiceId, {
+        resetPagination: true,
+        ensureVisible: true
+    });
 
 
     // Retrieve availability

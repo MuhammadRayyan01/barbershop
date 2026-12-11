@@ -76,11 +76,11 @@ require_once __DIR__ . '/../../includes/header.php';
             <div class="flex flex-wrap items-start justify-between gap-4 border-b border-gray-100 pb-5">
                 <div>
                     <p class="text-xs font-semibold uppercase tracking-widest text-gray-500">
-                        Pemon Studio Senopati
+                        PEMON3Barbershop
                     </p>
 
                     <p class="mt-1 text-sm text-gray-600">
-                        Jl. Senopati No. 42, Kebayoran Baru, Jakarta Selatan
+                        Ruko, Jl. Bukit Cemara Tidar No.A-5A, Karangbesuki, Kec. Sukun, Kota Malang, Jawa Timur 65149
                     </p>
                 </div>
 
