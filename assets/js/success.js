@@ -79,6 +79,8 @@ document.addEventListener('DOMContentLoaded', () => {
         }).format(amount);
     };
 
+    let reservationLoaded = false;
+
     const showError = (message) => {
         loading.classList.add('hidden');
         content.classList.add('hidden');
@@ -87,6 +89,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     const renderReservation = (reservation) => {
+        reservationLoaded = true;
         elements.code.textContent =
             `PMN-${reservation.reservation_id}`;
 
@@ -215,6 +218,22 @@ document.addEventListener('DOMContentLoaded', () => {
             );
         }
     };
+
+    if (window.PemonAccount) {
+        window.PemonAccount.onChange((profile) => {
+            if (!reservationLoaded || !profile) {
+                return;
+            }
+
+            if (elements.name) {
+                elements.name.textContent = escapeText(profile.full_name);
+            }
+
+            if (elements.phone) {
+                elements.phone.textContent = escapeText(profile.phone_number);
+            }
+        });
+    }
 
     loadReservation();
 });
