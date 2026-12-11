@@ -49,10 +49,25 @@ document.addEventListener('DOMContentLoaded', ()=>{
 
             console.log('login successful: ', result.data);
 
-            const next = new URLSearchParams(window.location.search).get('next');
-            window.location.href = next === 'booking'
-                ? 'booking/booking.php'
-                : 'dashboard/index.php';
+            const params = new URLSearchParams(window.location.search);
+            const next = params.get('next');
+            if (next === 'booking') {
+                const bookingParams = new URLSearchParams();
+                const serviceId = params.get('service_id');
+                const addonId = params.get('additional_service_id');
+                if (serviceId && /^\d+$/.test(serviceId) && Number(serviceId) > 0) {
+                    bookingParams.set('service_id', serviceId);
+                    if (addonId && /^\d+$/.test(addonId) && Number(addonId) > 0) {
+                        bookingParams.set('additional_service_id', addonId);
+                    }
+                }
+                const query = bookingParams.toString();
+                window.location.href = query
+                    ? `booking/booking.php?${query}`
+                    : 'booking/booking.php';
+            } else {
+                window.location.href = 'dashboard/index.php';
+            }
         }catch(error){
             console.error('login error: ', error);
             showMessage(error.message || 'unable to connect to the server.');

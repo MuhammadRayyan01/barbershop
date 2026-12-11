@@ -62,9 +62,12 @@
     const label = document.createElement('span');
     label.textContent = 'Harga sesuai katalog';
     const link = document.createElement('a');
-    link.href = bookingUrl.includes('/booking.php') && service.service_id
-      ? `${bookingUrl}?service_id=${encodeURIComponent(service.service_id)}`
-      : bookingUrl;
+    if (service.service_id) {
+      const separator = bookingUrl.includes('?') ? '&' : '?';
+      link.href = `${bookingUrl}${separator}service_id=${encodeURIComponent(service.service_id)}`;
+    } else {
+      link.href = bookingUrl;
+    }
     link.textContent = 'Pilih layanan →';
     bottom.append(label, link);
     if (middle) {
