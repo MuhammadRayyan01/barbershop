@@ -74,16 +74,17 @@ try {
 }
 
 $buildBookingUrl = static function (?int $serviceId = null, ?int $addonId = null) use ($isLoggedIn): string {
-    if (!$isLoggedIn) {
-        return '../login.php?next=booking';
-    }
-
     $params = [];
     if ($serviceId !== null && $serviceId > 0) {
         $params['service_id'] = $serviceId;
         if ($addonId !== null && $addonId > 0) {
             $params['additional_service_id'] = $addonId;
         }
+    }
+
+    if (!$isLoggedIn) {
+        $loginParams = array_merge(['next' => 'booking'], $params);
+        return '../login.php?' . http_build_query($loginParams);
     }
 
     return '../booking/booking.php' . ($params !== [] ? '?' . http_build_query($params) : '');

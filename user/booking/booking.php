@@ -68,11 +68,17 @@ if ($requestedServiceId !== false && $requestedServiceId > 0) {
     foreach ($services as $idx => $serviceRow) {
         if ((int) $serviceRow['service_id'] === $requestedServiceId) {
             $selectedServiceId = $requestedServiceId;
-            $selectedServiceIndex = $idx;
+            if ($idx > 0) {
+                array_splice($services, $idx, 1);
+                array_unshift($services, $serviceRow);
+            }
+            $selectedServiceIndex = 0;
             break;
         }
     }
 }
+
+$selectedServiceName = (string) ($services[$selectedServiceIndex]['service_name'] ?? '');
 
 $initialVisibleServices = $selectedServiceIndex >= 4
     ? (int) (ceil(($selectedServiceIndex + 1) / 4) * 4)
@@ -80,12 +86,16 @@ $initialVisibleServices = $selectedServiceIndex >= 4
 
 $selectedAdditionalServiceId = '';
 if ($requestedAddonId !== false && $requestedAddonId > 0 && $selectedServiceId > 0) {
-    foreach ($additionalServices as $addonRow) {
+    foreach ($additionalServices as $idx => $addonRow) {
         if (
             (int) $addonRow['additional_service_id'] === $requestedAddonId
             && (int) $addonRow['service_id'] === $selectedServiceId
         ) {
             $selectedAdditionalServiceId = (string) $requestedAddonId;
+            if ($idx > 0) {
+                array_splice($additionalServices, $idx, 1);
+                array_unshift($additionalServices, $addonRow);
+            }
             break;
         }
     }
@@ -185,6 +195,7 @@ require __DIR__ . '/../../includes/header.php';
                                 type="button"
                                 aria-pressed="<?= $isSelected ? 'true' : 'false' ?>"
                                 data-service-id="<?= $serviceId ?>"
+                                data-service-name="<?= $escape($service['service_name']) ?>"
                                 class="service-option aspect-square overflow-hidden rounded-2xl bg-white <?= $hasServiceImage ? 'flex flex-col' : 'p-4 flex flex-col justify-between' ?> text-left shadow-sm transition-all duration-200
                                 <?= $isSelected
                                     ? 'border-2 border-[#0d3b36]'
@@ -425,7 +436,7 @@ require __DIR__ . '/../../includes/header.php';
                 id="summary-text"
                 class="rounded-xl bg-white p-4 text-xs text-gray-600"
             >
-                Pilih tanggal dan waktu reservasi.
+                <?= $selectedServiceName !== '' ? 'Layanan: ' . $escape($selectedServiceName) . '. ' : '' ?>Pilih tanggal dan waktu reservasi.
             </div>
 
             <div class="rounded-2xl bg-white p-4 shadow-sm">

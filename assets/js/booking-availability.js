@@ -18,8 +18,9 @@
     const selectedAdditionalServiceInput =
         document.getElementById('selected-additional-service-id');
 
-    const additionalServiceButtons =
-        document.querySelectorAll('.additional-service-option');
+    let additionalServiceButtons = Array.from(
+        document.querySelectorAll('.additional-service-option')
+    );
 
     const selectedSlotInput =
         document.getElementById('selected-slot-id');
@@ -33,10 +34,12 @@
     const summaryText =
         document.getElementById('summary-text');
 
-    const serviceButtons =
-        document.querySelectorAll('.service-option');
+    let serviceButtons = Array.from(
+        document.querySelectorAll('.service-option')
+    );
 
     const servicesContainer = document.getElementById('services-container');
+    const additionalServicesContainer = document.getElementById('additional-services-container');
     const servicesActions = document.getElementById('booking-services-actions');
     const servicesToggleButton = document.getElementById('booking-services-toggle');
     const servicesToggleLabel = document.getElementById('booking-services-toggle-label');
@@ -169,6 +172,15 @@
 
     function updateSummary() {
         if (summaryText) {
+            const selectedService = document.querySelector(
+                '.service-option[aria-pressed="true"]'
+            );
+            const serviceName = selectedService?.dataset.serviceName
+                || selectedService?.querySelector('.booking-card-title, .text-sm.font-bold')?.textContent.trim()
+                || '';
+            const serviceSummary = serviceName
+                ? `Layanan: ${serviceName}. `
+                : '';
             const dateSummary =
                 state.date && state.time
                     ? `${formatDate(state.date)} pukul ${state.time} WIB.`
@@ -182,7 +194,7 @@
             const addonSummary = selectedAddon?.dataset.additionalServiceId
                 ? ` Layanan tambahan: ${addonName}.`
                 : '';
-            summaryText.textContent = dateSummary + addonSummary;
+            summaryText.textContent = serviceSummary + dateSummary + addonSummary;
         }
 
         updateContinueButton();
@@ -802,9 +814,55 @@
         });
     });
 
+    const urlParams = new URLSearchParams(window.location.search);
+    const requestedServiceIdParam = urlParams.get('service_id') || '';
+    const requestedAddonIdParam = urlParams.get('additional_service_id') || '';
+
+    const requestedServiceButton = requestedServiceIdParam
+        ? serviceButtons.find(
+            button => String(button.dataset.serviceId) === String(requestedServiceIdParam)
+        )
+        : null;
+
+    if (requestedServiceButton) {
+        if (servicesContainer && servicesContainer.firstElementChild !== requestedServiceButton) {
+            servicesContainer.prepend(requestedServiceButton);
+            serviceButtons = Array.from(servicesContainer.querySelectorAll('.service-option'));
+        }
+        if (selectedServiceInput) {
+            selectedServiceInput.value = String(requestedServiceButton.dataset.serviceId);
+        }
+    }
+
     const initialServiceId = Number(
         selectedServiceInput?.value || 0
     );
+
+    const requestedAddonButton = (requestedAddonIdParam && initialServiceId > 0)
+        ? additionalServiceButtons.find(
+            button =>
+                String(button.dataset.additionalServiceId || '') === String(requestedAddonIdParam) &&
+                String(button.dataset.serviceId || '') === String(initialServiceId)
+        )
+        : null;
+
+    if (requestedAddonButton) {
+        if (additionalServicesContainer) {
+            const noneOption = additionalServicesContainer.querySelector(
+                '.additional-service-option[data-additional-service-id=""]'
+            );
+            if (noneOption && noneOption.nextElementSibling !== requestedAddonButton) {
+                noneOption.after(requestedAddonButton);
+                additionalServiceButtons = Array.from(
+                    additionalServicesContainer.querySelectorAll('.additional-service-option')
+                );
+            }
+        }
+        if (selectedAdditionalServiceInput) {
+            selectedAdditionalServiceInput.value = String(requestedAddonButton.dataset.additionalServiceId);
+        }
+    }
+
     const initialAdditionalServiceId =
         selectedAdditionalServiceInput?.value || '';
 

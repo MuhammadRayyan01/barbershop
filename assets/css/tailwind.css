@@ -1427,6 +1427,10 @@ button{
   transform:scale(1.04)
 }
 
+.service-option[aria-pressed="true"],.additional-service-option[aria-pressed="true"]{
+  box-shadow:0 0 0 3px rgba(13,59,54,.16),0 8px 20px rgba(13,59,54,.1)
+}
+
 .booking-card-duration{
   position:absolute;
   top:8px;
