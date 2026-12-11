@@ -7,6 +7,7 @@ require_once __DIR__ . '/../config/session.php';
 require_once __DIR__ . '/../config/booking.php';
 require_once __DIR__ . '/../config/midtrans.php';
 require_once __DIR__ . '/../config/refund_reconciliation.php';
+require_once __DIR__ . '/../config/full_text_search.php';
 require_once __DIR__ . '/../middleware/auth_require.php';
 
 $method = $_SERVER['REQUEST_METHOD'] ?? '';
@@ -30,10 +31,16 @@ if ($method === 'GET') {
         $where = 'r.user_id = :user_id';
         $params = ['user_id' => $authenticatedUserId];
         if ($query !== '') {
-            $where .= " AND (s.service_name ILIKE :service_search OR COALESCE(ads.additional_service_name, '') ILIKE :additional_search OR CAST(r.reservation_id AS text) = :reservation_id)";
-            $params['service_search'] = '%' . $query . '%';
-            $params['additional_search'] = '%' . $query . '%';
-            $params['reservation_id'] = $query;
+            $searchParts = [
+                buildFtsMatchCondition(ftsServiceVectorExpression('s'), 'service', $query, $params),
+                '(ads.additional_service_id IS NOT NULL AND ' . buildFtsMatchCondition(ftsAdditionalServiceVectorExpression('ads'), 'addon', $query, $params) . ')',
+            ];
+            $reservationIdMatch = extractSearchNumericId($query, ['PMN-']);
+            if ($reservationIdMatch !== null) {
+                $searchParts[] = 'r.reservation_id = :reservation_id';
+                $params['reservation_id'] = $reservationIdMatch;
+            }
+            $where .= ' AND (' . implode(' OR ', $searchParts) . ')';
         }
 
         $scheduleTable = $pdo->query("SELECT to_regclass('public.reservation_schedule_change') IS NOT NULL")->fetchColumn();

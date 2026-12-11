@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../middleware/require_admin_api.php';
 require_once __DIR__ . '/../config/csrf.php';
 require_once __DIR__ . '/../config/request.php';
+require_once __DIR__ . '/../config/full_text_search.php';
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 if (!in_array($method, ['GET', 'POST'], true)) {
@@ -36,22 +37,33 @@ if ($method === 'GET') {
         $params['reservation_status'] = $status;
     }
     if ($query !== '') {
-        $where[] = '(u.full_name ILIKE :name_query OR u.phone_number ILIKE :phone_query OR s.service_name ILIKE :service_query OR CAST(r.reservation_id AS text) = :reservation_id)';
-        $params['name_query'] = '%' . $query . '%';
-        $params['phone_query'] = '%' . $query . '%';
-        $params['service_query'] = '%' . $query . '%';
-        $params['reservation_id'] = $query;
+        $searchParts = [
+            buildFtsMatchCondition(ftsUserNameVectorExpression('u'), 'name', $query, $params),
+            buildFtsMatchCondition(ftsServiceVectorExpression('s'), 'service', $query, $params),
+            '(ads.additional_service_id IS NOT NULL AND ' . buildFtsMatchCondition(ftsAdditionalServiceVectorExpression('ads'), 'addon', $query, $params) . ')',
+        ];
+        if (preg_match('/\d/', $query) === 1) {
+            $searchParts[] = 'u.phone_number ILIKE :phone_query';
+            $params['phone_query'] = '%' . $query . '%';
+        }
+        $reservationIdMatch = extractSearchNumericId($query, ['PMN-']);
+        if ($reservationIdMatch !== null) {
+            $searchParts[] = 'r.reservation_id = :reservation_id';
+            $params['reservation_id'] = $reservationIdMatch;
+        }
+        $where[] = '(' . implode(' OR ', $searchParts) . ')';
     }
     $whereSql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
 
     try {
-        $count = $pdo->prepare("SELECT COUNT(*) FROM reservation r JOIN users u ON u.user_id = r.user_id JOIN service s ON s.service_id = r.service_id JOIN time_slot ts ON ts.slot_id = r.slot_id $whereSql");
+        $count = $pdo->prepare("SELECT COUNT(*) FROM reservation r JOIN users u ON u.user_id = r.user_id JOIN service s ON s.service_id = r.service_id JOIN time_slot ts ON ts.slot_id = r.slot_id LEFT JOIN additional_service ads ON ads.additional_service_id = r.additional_service_id $whereSql");
         $count->execute($params);
         $total = (int) $count->fetchColumn();
 
         $stmt = $pdo->prepare("SELECT r.reservation_id, r.reservation_status, r.created_at,
                 u.full_name AS customer_name, u.phone_number,
                 s.service_name, r.service_price,
+                ads.additional_service_name, r.additional_service_price,
                 ts.slot_date, ts.start_time, ts.end_time,
                 i.total_payment,
                 p.payment_status, p.payment_type
@@ -59,12 +71,15 @@ if ($method === 'GET') {
             JOIN users u ON u.user_id = r.user_id
             JOIN service s ON s.service_id = r.service_id
             JOIN time_slot ts ON ts.slot_id = r.slot_id
+            LEFT JOIN additional_service ads ON ads.additional_service_id = r.additional_service_id
             LEFT JOIN invoice i ON i.reservation_id = r.reservation_id
             LEFT JOIN payment p ON p.reservation_id = r.reservation_id
             $whereSql
             ORDER BY ts.slot_date DESC, ts.start_time DESC, r.reservation_id DESC
             LIMIT :limit OFFSET :offset");
-        foreach ($params as $key => $value) $stmt->bindValue(':' . $key, $value);
+        foreach ($params as $key => $value) {
+            $stmt->bindValue(':' . $key, $value, is_int($value) ? PDO::PARAM_INT : PDO::PARAM_STR);
+        }
         $stmt->bindValue(':limit', $perPage, PDO::PARAM_INT);
         $stmt->bindValue(':offset', ($page - 1) * $perPage, PDO::PARAM_INT);
         $stmt->execute();

@@ -5,6 +5,7 @@ require_once __DIR__ . '/../../backend/config/session.php';
 require_once __DIR__ . '/../../backend/config/db.php';
 require_once __DIR__ . '/../../backend/config/booking.php';
 require_once __DIR__ . '/../../backend/config/service_images.php';
+require_once __DIR__ . '/../../backend/config/full_text_search.php';
 
 $escape = static fn($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 $formatRupiah = static fn($amount): string => 'Rp ' . number_format((float) $amount, 0, ',', '.');
@@ -13,60 +14,131 @@ $isLoggedIn = isset($_SESSION['user_id']) && is_int($_SESSION['user_id']) && $_S
 $openingTime = substr(BOOKING_OPENING_TIME, 0, 5);
 $closingTime = substr(BOOKING_CLOSING_TIME, 0, 5);
 
+$query = trim((string) ($_GET['q'] ?? ''));
+$sort = trim((string) ($_GET['sort'] ?? ''));
+$allowedSorts = ['relevance', 'name-asc', 'price-asc', 'price-desc', 'duration-asc'];
+if (!in_array($sort, $allowedSorts, true)) {
+    $sort = $query !== '' ? 'relevance' : 'name-asc';
+}
+if ($sort === 'relevance' && $query === '') {
+    $sort = 'name-asc';
+}
+
 $services = [];
 $addonsByService = [];
+$totalActiveServices = 0;
 $pageError = '';
 
 try {
     $hasImageColumn = ensureServiceImageColumns($pdo);
-    $imageSelect = $hasImageColumn ? ', md5(image_data) AS image_version' : ', NULL AS image_version';
+    $imageSelect = $hasImageColumn ? ', md5(s.image_data) AS image_version' : ', NULL AS image_version';
+    $addonImageSelect = $hasImageColumn ? ', md5(ads.image_data) AS image_version' : ', NULL AS image_version';
 
-    $stmt = $pdo->query(
+    $totalActiveServices = (int) $pdo->query("SELECT COUNT(*) FROM service WHERE status = 'active'")->fetchColumn();
+
+    $where = ["s.status = 'active'"];
+    $params = [];
+    $rankSelect = '0::double precision AS search_rank';
+
+    if ($query !== '') {
+        $serviceFts = buildFtsMatchCondition(ftsServiceVectorExpression('s'), 'service', $query, $params);
+        $addonFts = buildFtsMatchCondition(ftsAdditionalServiceVectorExpression('ads'), 'addon', $query, $params);
+        $where[] = "(
+            {$serviceFts}
+            OR EXISTS (
+                SELECT 1
+                FROM additional_service ads
+                WHERE ads.service_id = s.service_id
+                  AND ads.status = 'active'
+                  AND {$addonFts}
+            )
+        )";
+
+        $serviceRank = buildFtsRankExpression(ftsServiceVectorExpression('s'), 'service', $query, $params);
+        $addonRank = buildFtsRankExpression(ftsAdditionalServiceVectorExpression('ads_r'), 'addon', $query, $params);
+        $rankSelect = "GREATEST(
+            {$serviceRank},
+            COALESCE((
+                SELECT MAX({$addonRank})
+                FROM additional_service ads_r
+                WHERE ads_r.service_id = s.service_id
+                  AND ads_r.status = 'active'
+            ), 0) * 0.85
+        ) AS search_rank";
+    }
+
+    $orderByMap = [
+        'relevance' => 'search_rank DESC, s.service_name ASC',
+        'price-asc' => 's.price ASC, s.service_name ASC',
+        'price-desc' => 's.price DESC, s.service_name ASC',
+        'duration-asc' => 's.duration_minutes ASC, s.price ASC, s.service_name ASC',
+        'name-asc' => 's.service_name ASC',
+    ];
+    $orderBy = $orderByMap[$sort] ?? 's.service_name ASC';
+
+    $stmt = $pdo->prepare(
         "SELECT
-            service_id,
-            service_name,
-            description,
-            price,
-            duration_minutes{$imageSelect}
-         FROM service
-         WHERE status = 'active'
-         ORDER BY service_name"
+            s.service_id,
+            s.service_name,
+            s.description,
+            s.price,
+            s.duration_minutes{$imageSelect},
+            {$rankSelect}
+         FROM service s
+         WHERE " . implode(' AND ', $where) . "
+         ORDER BY {$orderBy}"
     );
+    $stmt->execute($params);
 
     $services = array_map(static function (array $row): array {
         $row['service_id'] = (int) $row['service_id'];
         $row['price'] = (float) $row['price'];
         $row['duration_minutes'] = (int) $row['duration_minutes'];
         $row['image_url'] = buildServiceImageUrl('service', $row['service_id'], $row['image_version'] ?? null);
-        unset($row['image_version']);
+        unset($row['image_version'], $row['search_rank']);
         return $row;
     }, $stmt->fetchAll(PDO::FETCH_ASSOC));
 
-    $addonStmt = $pdo->query(
-        "SELECT
-            additional_service_id,
-            service_id,
-            additional_service_name,
-            additional_service_price{$imageSelect}
-         FROM additional_service
-         WHERE status = 'active'
-         ORDER BY additional_service_name"
-    );
-
-    foreach ($addonStmt->fetchAll(PDO::FETCH_ASSOC) as $addon) {
-        $parentServiceId = (int) ($addon['service_id'] ?? 0);
-        if ($parentServiceId < 1) {
-            continue;
+    $serviceIds = array_column($services, 'service_id');
+    if ($serviceIds !== []) {
+        $placeholders = [];
+        $addonParams = [];
+        foreach ($serviceIds as $idx => $sid) {
+            $key = 'sid_' . $idx;
+            $placeholders[] = ':' . $key;
+            $addonParams[$key] = $sid;
         }
-        $addon['additional_service_id'] = (int) $addon['additional_service_id'];
-        $addon['additional_service_price'] = (float) $addon['additional_service_price'];
-        $addon['image_url'] = buildServiceImageUrl(
-            'additional_service',
-            $addon['additional_service_id'],
-            $addon['image_version'] ?? null
+        $addonStmt = $pdo->prepare(
+            "SELECT
+                ads.additional_service_id,
+                ads.service_id,
+                ads.additional_service_name,
+                ads.additional_service_price{$addonImageSelect}
+             FROM additional_service ads
+             WHERE ads.status = 'active'
+               AND ads.service_id IN (" . implode(', ', $placeholders) . ")
+             ORDER BY ads.additional_service_name ASC"
         );
-        unset($addon['image_version']);
-        $addonsByService[$parentServiceId][] = $addon;
+        foreach ($addonParams as $key => $val) {
+            $addonStmt->bindValue(':' . $key, $val, PDO::PARAM_INT);
+        }
+        $addonStmt->execute();
+
+        foreach ($addonStmt->fetchAll(PDO::FETCH_ASSOC) as $addon) {
+            $parentServiceId = (int) ($addon['service_id'] ?? 0);
+            if ($parentServiceId < 1) {
+                continue;
+            }
+            $addon['additional_service_id'] = (int) $addon['additional_service_id'];
+            $addon['additional_service_price'] = (float) $addon['additional_service_price'];
+            $addon['image_url'] = buildServiceImageUrl(
+                'additional_service',
+                $addon['additional_service_id'],
+                $addon['image_version'] ?? null
+            );
+            unset($addon['image_version']);
+            $addonsByService[$parentServiceId][] = $addon;
+        }
     }
 } catch (PDOException $e) {
     error_log('Customer services page error: ' . $e->getMessage());
@@ -127,20 +199,28 @@ require_once __DIR__ . '/../../includes/header.php';
       <div role="alert" class="rounded-2xl border border-red-100 bg-red-50 px-5 py-4 text-sm text-red-700">
         <?= $escape($pageError) ?>
       </div>
-    <?php elseif ($services === []): ?>
+    <?php elseif ($totalActiveServices === 0): ?>
       <section class="rounded-2xl border border-gray-100 bg-white px-6 py-12 text-center shadow-sm">
         <span class="material-symbols-rounded mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#e8f3ee] text-2xl text-[#0d3b36]" aria-hidden="true">content_cut</span>
         <h2 class="mt-4 text-lg font-bold text-[#0d3b36]">Belum ada layanan aktif</h2>
         <p class="mt-1 text-sm text-gray-600">Katalog layanan sedang diperbarui. Silakan cek kembali beberapa saat lagi atau hubungi studio melalui WhatsApp.</p>
       </section>
     <?php else: ?>
-      <section class="flex flex-col gap-3 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between" aria-label="Filter katalog layanan">
+      <form
+        id="service-search-form"
+        method="get"
+        action="services.php"
+        class="flex flex-col gap-3 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between"
+        aria-label="Filter katalog layanan"
+      >
         <div class="relative flex-1">
           <label class="sr-only" for="service-search">Cari layanan</label>
           <span class="material-symbols-rounded pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-lg text-gray-400" aria-hidden="true">search</span>
           <input
             id="service-search"
+            name="q"
             type="search"
+            value="<?= $escape($query) ?>"
             placeholder="Cari nama layanan, deskripsi, atau layanan tambahan..."
             class="w-full rounded-xl bg-[#f8fbf9] py-2.5 pl-10 pr-4 text-sm text-[#0d3b36] outline-none ring-1 ring-gray-200/80 transition focus:ring-2 focus:ring-[#0d3b36]/30"
           >
@@ -151,41 +231,34 @@ require_once __DIR__ . '/../../includes/header.php';
             <label for="service-sort" class="text-xs font-semibold text-gray-500">Urutkan</label>
             <select
               id="service-sort"
+              name="sort"
               class="rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-[#0d3b36] outline-none focus:border-[#0d3b36]"
             >
-              <option value="name-asc">Nama (A–Z)</option>
-              <option value="price-asc">Harga terendah</option>
-              <option value="price-desc">Harga tertinggi</option>
-              <option value="duration-asc">Durasi tercepat</option>
+              <option value="relevance" <?= $sort === 'relevance' ? 'selected' : '' ?>>Paling relevan</option>
+              <option value="name-asc" <?= $sort === 'name-asc' ? 'selected' : '' ?>>Nama (A–Z)</option>
+              <option value="price-asc" <?= $sort === 'price-asc' ? 'selected' : '' ?>>Harga terendah</option>
+              <option value="price-desc" <?= $sort === 'price-desc' ? 'selected' : '' ?>>Harga tertinggi</option>
+              <option value="duration-asc" <?= $sort === 'duration-asc' ? 'selected' : '' ?>>Durasi tercepat</option>
             </select>
           </div>
-          <p id="service-count-label" class="rounded-full bg-[#e8f3ee] px-3 py-1.5 text-xs font-semibold text-[#0d3b36]">
-            <?= $serviceCount ?> layanan<?= $totalAddonCount > 0 ? ' · ' . $totalAddonCount . ' tambahan' : '' ?>
-          </p>
+          
         </div>
-      </section>
+      </form>
 
-      <div id="services-catalog-grid" class="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+      <div id="services-search-error" role="alert" class="hidden rounded-2xl border border-red-100 bg-red-50 px-5 py-4 text-sm text-red-700"></div>
+
+      <div
+        id="services-catalog-grid"
+        data-logged-in="<?= $isLoggedIn ? '1' : '0' ?>"
+        data-total-services="<?= $totalActiveServices ?>"
+        class="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3<?= $services === [] ? ' hidden' : '' ?>"
+      >
         <?php foreach ($services as $service):
             $serviceId = $service['service_id'];
             $serviceAddons = $addonsByService[$serviceId] ?? [];
             $hasImage = is_string($service['image_url']) && $service['image_url'] !== '';
-            $searchParts = [
-                $service['service_name'],
-                $service['description'] ?? '',
-            ];
-            foreach ($serviceAddons as $addon) {
-                $searchParts[] = $addon['additional_service_name'];
-            }
-            $searchText = mb_strtolower(trim(implode(' ', $searchParts)), 'UTF-8');
         ?>
-          <article
-            class="service-catalog-card flex flex-col overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
-            data-name="<?= $escape(mb_strtolower($service['service_name'], 'UTF-8')) ?>"
-            data-price="<?= $escape($service['price']) ?>"
-            data-duration="<?= $escape($service['duration_minutes']) ?>"
-            data-search="<?= $escape($searchText) ?>"
-          >
+          <article class="service-catalog-card flex flex-col overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
             <div class="relative aspect-[16/10] w-full overflow-hidden bg-[#e8f3ee]">
               <?php if ($hasImage): ?>
                 <img
@@ -270,7 +343,7 @@ require_once __DIR__ . '/../../includes/header.php';
         <?php endforeach; ?>
       </div>
 
-      <section id="services-empty-search" class="hidden rounded-2xl border border-dashed border-gray-200 bg-white px-6 py-10 text-center">
+      <section id="services-empty-search" class="<?= $services === [] ? '' : 'hidden ' ?>rounded-2xl border border-dashed border-gray-200 bg-white px-6 py-10 text-center">
         <p class="text-sm font-semibold text-[#0d3b36]">Layanan tidak ditemukan</p>
         <p class="mt-1 text-xs text-gray-500">Coba kata kunci lain atau reset pencarian untuk melihat seluruh layanan.</p>
         <button
