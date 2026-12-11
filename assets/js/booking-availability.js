@@ -48,9 +48,11 @@
     const addonsToggleLabel = document.getElementById('booking-addons-toggle-label');
     const addonsToggleIcon = document.getElementById('booking-addons-toggle-icon');
 
-    const BOOKING_PAGE_SIZE = 4;
-    let visibleServiceCount = BOOKING_PAGE_SIZE;
-    let visibleAdditionalCount = BOOKING_PAGE_SIZE;
+    const BOOKING_INITIAL_COUNT = 4;
+    const BOOKING_FIRST_LOAD_STEP = 6;
+    const BOOKING_FIRST_EXPAND_COUNT = BOOKING_INITIAL_COUNT + BOOKING_FIRST_LOAD_STEP;
+    let visibleServiceCount = BOOKING_INITIAL_COUNT;
+    let visibleAdditionalCount = BOOKING_INITIAL_COUNT;
     let matchingAdditionalCount = 0;
 
     const csrfInput =
@@ -229,6 +231,23 @@
         });
     }
 
+    function getNextVisibleCount(currentCount, totalCount) {
+        if (currentCount < BOOKING_FIRST_EXPAND_COUNT) {
+            return Math.min(BOOKING_FIRST_EXPAND_COUNT, totalCount);
+        }
+        return totalCount;
+    }
+
+    function getVisibleCountForIndex(currentCount, selectedIndex, totalCount) {
+        if (selectedIndex < currentCount) {
+            return currentCount;
+        }
+        if (selectedIndex < BOOKING_FIRST_EXPAND_COUNT) {
+            return Math.min(BOOKING_FIRST_EXPAND_COUNT, totalCount);
+        }
+        return totalCount;
+    }
+
     function renderServiceVisibility() {
         if (!serviceButtons.length) {
             if (servicesActions) servicesActions.hidden = true;
@@ -242,7 +261,7 @@
         });
 
         if (servicesActions && servicesToggleButton) {
-            if (total > BOOKING_PAGE_SIZE) {
+            if (total > BOOKING_INITIAL_COUNT) {
                 servicesActions.hidden = false;
                 const remaining = total - shownCount;
                 const isExpanded = remaining <= 0;
@@ -294,19 +313,23 @@
         });
 
         if (ensureVisible && selectedIndex >= visibleServiceCount) {
-            visibleServiceCount = Math.ceil((selectedIndex + 1) / BOOKING_PAGE_SIZE) * BOOKING_PAGE_SIZE;
+            visibleServiceCount = getVisibleCountForIndex(
+                visibleServiceCount,
+                selectedIndex,
+                serviceButtons.length
+            );
         }
         renderServiceVisibility();
     }
 
     servicesToggleButton?.addEventListener('click', () => {
         const total = serviceButtons.length;
-        if (total <= BOOKING_PAGE_SIZE) return;
+        if (total <= BOOKING_INITIAL_COUNT) return;
         if (visibleServiceCount < total) {
-            visibleServiceCount = Math.min(visibleServiceCount + BOOKING_PAGE_SIZE, total);
+            visibleServiceCount = getNextVisibleCount(visibleServiceCount, total);
             renderServiceVisibility();
         } else {
-            visibleServiceCount = BOOKING_PAGE_SIZE;
+            visibleServiceCount = BOOKING_INITIAL_COUNT;
             renderServiceVisibility();
             if (servicesContainer && servicesContainer.getBoundingClientRect().top < 0) {
                 servicesContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -318,7 +341,7 @@
         if (!additionalServiceButtons.length) return;
 
         if (options.resetPagination) {
-            visibleAdditionalCount = BOOKING_PAGE_SIZE;
+            visibleAdditionalCount = BOOKING_INITIAL_COUNT;
         }
 
         const matchingButtons = [];
@@ -353,7 +376,11 @@
                 button => (button.dataset.additionalServiceId || '') === activeId
             );
             if (selectedIndex >= visibleAdditionalCount) {
-                visibleAdditionalCount = Math.ceil((selectedIndex + 1) / BOOKING_PAGE_SIZE) * BOOKING_PAGE_SIZE;
+                visibleAdditionalCount = getVisibleCountForIndex(
+                    visibleAdditionalCount,
+                    selectedIndex,
+                    matchingButtons.length
+                );
             }
         }
 
@@ -364,7 +391,7 @@
         });
 
         if (addonsActions && addonsToggleButton) {
-            if (matchingAdditionalCount > BOOKING_PAGE_SIZE) {
+            if (matchingAdditionalCount > BOOKING_INITIAL_COUNT) {
                 addonsActions.hidden = false;
                 const remaining = matchingAdditionalCount - shownCount;
                 const isExpanded = remaining <= 0;
@@ -402,13 +429,13 @@
     }
 
     addonsToggleButton?.addEventListener('click', () => {
-        if (matchingAdditionalCount <= BOOKING_PAGE_SIZE) return;
+        if (matchingAdditionalCount <= BOOKING_INITIAL_COUNT) return;
         const currentAddonId = selectedAdditionalServiceInput?.value || '';
         if (visibleAdditionalCount < matchingAdditionalCount) {
-            visibleAdditionalCount = Math.min(visibleAdditionalCount + BOOKING_PAGE_SIZE, matchingAdditionalCount);
+            visibleAdditionalCount = getNextVisibleCount(visibleAdditionalCount, matchingAdditionalCount);
             updateAdditionalServices(state.serviceId, currentAddonId);
         } else {
-            visibleAdditionalCount = BOOKING_PAGE_SIZE;
+            visibleAdditionalCount = BOOKING_INITIAL_COUNT;
             updateAdditionalServices(state.serviceId, currentAddonId);
             if (addonsTitle && addonsTitle.getBoundingClientRect().top < 0) {
                 addonsTitle.scrollIntoView({ behavior: 'smooth', block: 'start' });
