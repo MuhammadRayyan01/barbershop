@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../middleware/require_admin_api.php';
 require_once __DIR__ . '/../config/csrf.php';
 require_once __DIR__ . '/../config/request.php';
+require_once __DIR__ . '/../config/full_text_search.php';
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 if (!in_array($method, ['GET', 'POST'], true)) {
@@ -20,12 +21,26 @@ if ($method === 'GET') {
     $where = ["r.reservation_status = 'inactive'", "p.payment_status IN ('paid', 'refunded')"];
     $params = [];
     if ($query !== '') {
-        $where[] = '(i.customer_name ILIKE :name_query OR i.phone_number ILIKE :phone_query OR s.service_name ILIKE :service_query OR CAST(i.invoice_id AS text) = :invoice_id OR CAST(r.reservation_id AS text) = :reservation_id)';
-        $params['name_query'] = '%' . $query . '%';
-        $params['phone_query'] = '%' . $query . '%';
-        $params['service_query'] = '%' . $query . '%';
-        $params['invoice_id'] = $query;
-        $params['reservation_id'] = $query;
+        $searchParts = [
+            buildFtsMatchCondition(ftsInvoiceCustomerVectorExpression('i'), 'customer', $query, $params),
+            buildFtsMatchCondition(ftsServiceVectorExpression('s'), 'service', $query, $params),
+            '(ads.additional_service_id IS NOT NULL AND ' . buildFtsMatchCondition(ftsAdditionalServiceVectorExpression('ads'), 'addon', $query, $params) . ')',
+        ];
+        if (preg_match('/\d/', $query) === 1) {
+            $searchParts[] = 'i.phone_number ILIKE :phone_query';
+            $params['phone_query'] = '%' . $query . '%';
+        }
+        $invoiceIdMatch = extractSearchNumericId($query, ['INV-']);
+        if ($invoiceIdMatch !== null) {
+            $searchParts[] = 'i.invoice_id = :invoice_id';
+            $params['invoice_id'] = $invoiceIdMatch;
+        }
+        $reservationIdMatch = extractSearchNumericId($query, ['PMN-']);
+        if ($reservationIdMatch !== null) {
+            $searchParts[] = 'r.reservation_id = :reservation_id';
+            $params['reservation_id'] = $reservationIdMatch;
+        }
+        $where[] = '(' . implode(' OR ', $searchParts) . ')';
     }
     $stateSql = "CASE WHEN p.payment_status = 'refunded' THEN 'refunded' WHEN p.payment_status = 'paid' AND p.refund_method = 'manual' AND p.refund_status = 'pending' THEN 'manual' ELSE 'waiting' END";
     if ($status !== 'all') {
@@ -34,11 +49,12 @@ if ($method === 'GET') {
     }
     try {
         $stmt = $pdo->prepare("SELECT r.reservation_id, i.invoice_id, i.customer_name, i.phone_number,
-                s.service_name, i.total_payment, i.created_at,
+                s.service_name, ads.additional_service_name, i.total_payment, i.created_at,
                 p.payment_status, p.payment_type, p.refund_method, p.refund_status, $stateSql AS state
             FROM reservation r
             JOIN invoice i ON i.reservation_id = r.reservation_id
             JOIN service s ON s.service_id = r.service_id
+            LEFT JOIN additional_service ads ON ads.additional_service_id = r.additional_service_id
             JOIN payment p ON p.reservation_id = r.reservation_id
             WHERE " . implode(' AND ', $where) . ' ORDER BY i.created_at DESC');
         $stmt->execute($params);
