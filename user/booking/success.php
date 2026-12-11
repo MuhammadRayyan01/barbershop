@@ -6,7 +6,9 @@ require_once __DIR__ . '/../../backend/middleware/require_customer.php';
 
 $userPageTitle = 'Reservasi Berhasil | Pemon Barbershop';
 $userActivePage = '';
+$userAssetPrefix = '../../';
 $userBodyClass = 'min-h-screen bg-[#f4f7f5] p-4 text-[#0d3b36] sm:p-6 flex flex-col';
+$userPageScripts = ['../../assets/js/success.js'];
 
 $apiUrl = '../../backend/api/booking_success.php';
 
@@ -167,6 +169,4 @@ require_once __DIR__ . '/../../includes/header.php';
     </div>
 </main>
 
-<script src="../../assets/js/success.js" defer></script>
-
-<?php require_once __DIR__ . '/../includes/footer.php'; ?>
+<?php require_once __DIR__ . '/../../includes/footer.php'; ?>
