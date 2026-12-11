@@ -23,7 +23,9 @@
   const servicesLoadMoreLabel = document.getElementById('services-load-more-label');
   const servicesLoadMoreIcon = document.getElementById('services-load-more-icon');
   const servicesNote = document.getElementById('services-note');
-  const SERVICES_PAGE_SIZE = 3;
+  const SERVICES_INITIAL_COUNT = 3;
+  const SERVICES_FIRST_LOAD_STEP = 6;
+  const SERVICES_FIRST_EXPAND_COUNT = SERVICES_INITIAL_COUNT + SERVICES_FIRST_LOAD_STEP;
 
   const createServiceCard = service => {
     const card = document.createElement('article');
@@ -75,7 +77,7 @@
 
   if (servicesGrid) {
     let allServices = [];
-    let visibleCount = SERVICES_PAGE_SIZE;
+    let visibleCount = SERVICES_INITIAL_COUNT;
 
     const renderServices = () => {
       servicesGrid.replaceChildren();
@@ -90,7 +92,7 @@
       }
 
       if (servicesActions && servicesLoadMoreBtn) {
-        if (allServices.length > SERVICES_PAGE_SIZE) {
+        if (allServices.length > SERVICES_INITIAL_COUNT) {
           servicesActions.hidden = false;
           const isExpanded = remaining <= 0;
           servicesLoadMoreBtn.setAttribute('aria-expanded', String(isExpanded));
@@ -109,12 +111,14 @@
     };
 
     servicesLoadMoreBtn?.addEventListener('click', () => {
-      if (allServices.length <= SERVICES_PAGE_SIZE) return;
+      if (allServices.length <= SERVICES_INITIAL_COUNT) return;
       if (visibleCount < allServices.length) {
-        visibleCount = Math.min(visibleCount + SERVICES_PAGE_SIZE, allServices.length);
+        visibleCount = visibleCount < SERVICES_FIRST_EXPAND_COUNT
+          ? Math.min(SERVICES_FIRST_EXPAND_COUNT, allServices.length)
+          : allServices.length;
         renderServices();
       } else {
-        visibleCount = SERVICES_PAGE_SIZE;
+        visibleCount = SERVICES_INITIAL_COUNT;
         renderServices();
         const section = document.getElementById('layanan');
         if (section && section.getBoundingClientRect().top < 0) {
@@ -131,7 +135,7 @@
       .then(result => {
         if (result.status !== 'success' || !Array.isArray(result.data)) throw new Error('Data layanan tidak valid');
         allServices = result.data;
-        visibleCount = SERVICES_PAGE_SIZE;
+        visibleCount = SERVICES_INITIAL_COUNT;
         if (allServices.length === 0) {
           servicesGrid.replaceChildren();
           if (servicesActions) servicesActions.hidden = true;
