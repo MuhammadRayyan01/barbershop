@@ -12,6 +12,17 @@ if (str_starts_with($path, '/api/index.php') && isset($_GET['__route'])) {
 }
 unset($_GET['__route']);
 
+$rawQuery = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_QUERY);
+if (is_string($rawQuery) && $rawQuery !== '') {
+    parse_str($rawQuery, $parsedQuery);
+    unset($parsedQuery['__route']);
+    foreach ($parsedQuery as $key => $value) {
+        if (!array_key_exists($key, $_GET)) {
+            $_GET[$key] = $value;
+        }
+    }
+}
+
 if (str_contains($path, "\0") || str_contains($path, '..')) {
     http_response_code(400);
     exit('Bad request');

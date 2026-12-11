@@ -4,8 +4,18 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../backend/config/session.php';
 
+$bookingParams = [];
+$requestedServiceId = filter_var($_GET['service_id'] ?? null, FILTER_VALIDATE_INT);
+$requestedAddonId = filter_var($_GET['additional_service_id'] ?? null, FILTER_VALIDATE_INT);
+if ($requestedServiceId !== false && $requestedServiceId > 0) {
+    $bookingParams['service_id'] = $requestedServiceId;
+    if ($requestedAddonId !== false && $requestedAddonId > 0) {
+        $bookingParams['additional_service_id'] = $requestedAddonId;
+    }
+}
+
 $loginDestination = ($_GET['next'] ?? '') === 'booking'
-    ? 'booking/booking.php'
+    ? 'booking/booking.php' . ($bookingParams !== [] ? '?' . http_build_query($bookingParams) : '')
     : 'dashboard/index.php';
 
 if (isset($_SESSION['user_id'])) {
