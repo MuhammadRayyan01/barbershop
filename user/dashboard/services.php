@@ -241,13 +241,7 @@ require_once __DIR__ . '/../../includes/header.php';
               <option value="duration-asc" <?= $sort === 'duration-asc' ? 'selected' : '' ?>>Durasi tercepat</option>
             </select>
           </div>
-          <p id="service-count-label" class="rounded-full bg-[#e8f3ee] px-3 py-1.5 text-xs font-semibold text-[#0d3b36]">
-            <?php if ($query !== ''): ?>
-              Menampilkan <?= $serviceCount ?> dari <?= $totalActiveServices ?> layanan
-            <?php else: ?>
-              <?= $serviceCount ?> layanan<?= $totalAddonCount > 0 ? ' · ' . $totalAddonCount . ' tambahan' : '' ?>
-            <?php endif; ?>
-          </p>
+          
         </div>
       </form>
 
