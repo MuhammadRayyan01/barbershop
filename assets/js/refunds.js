@@ -2,6 +2,66 @@ initAdminShell('refunds', ['Manajemen Studio', 'Portal Administrasi', 'Pengembal
 
 const refundBody = document.getElementById('ref-body');
 const refundForm = document.getElementById('refund-action-form');
+const filterForm = document.getElementById('refund-filter-form');
+const statusFilter = document.getElementById('status-filter');
+const rangeFilter = document.getElementById('range-filter');
+const singleDateWrap = document.getElementById('single-date-wrap');
+const singleDateInput = document.getElementById('date-filter');
+const customRangeWrap = document.getElementById('custom-range-wrap');
+const startDateInput = document.getElementById('start-date');
+const endDateInput = document.getElementById('end-date');
+
+function syncDateFilterControls(shouldSubmitOnAll = false) {
+  if (!rangeFilter) return;
+  const mode = rangeFilter.value;
+  const isDay = mode === 'day';
+  const isCustom = mode === 'custom';
+
+  if (singleDateWrap) {
+    singleDateWrap.classList.toggle('hidden', !isDay);
+    singleDateWrap.classList.toggle('flex', isDay);
+  }
+  if (singleDateInput) {
+    singleDateInput.disabled = !isDay;
+  }
+
+  if (customRangeWrap) {
+    customRangeWrap.classList.toggle('hidden', !isCustom);
+    customRangeWrap.classList.toggle('flex', isCustom);
+  }
+  if (startDateInput) startDateInput.disabled = !isCustom;
+  if (endDateInput) endDateInput.disabled = !isCustom;
+
+  if (shouldSubmitOnAll && mode === 'all' && filterForm) {
+    filterForm.requestSubmit();
+  }
+}
+
+if (rangeFilter) {
+  syncDateFilterControls(false);
+  rangeFilter.addEventListener('change', () => {
+    syncDateFilterControls(true);
+    if (rangeFilter.value === 'day' && singleDateInput) {
+      singleDateInput.focus();
+    } else if (rangeFilter.value === 'custom' && startDateInput) {
+      startDateInput.focus();
+    }
+  });
+}
+
+if (singleDateInput && filterForm) {
+  singleDateInput.addEventListener('change', () => {
+    if (rangeFilter?.value === 'day') {
+      filterForm.requestSubmit();
+    }
+  });
+}
+
+if (statusFilter && filterForm) {
+  statusFilter.addEventListener('change', () => {
+    filterForm.requestSubmit();
+  });
+}
 
 refundBody.addEventListener('click', async event => {
   const button = event.target.closest('[data-act]');
@@ -13,6 +73,7 @@ refundBody.addEventListener('click', async event => {
     const details = [
       ['No. Invoice', row.dataset.invoice], ['Pelanggan', row.dataset.name],
       ['Telepon', row.dataset.phone], ['Layanan', row.dataset.service],
+      ...(row.dataset.date ? [['Tanggal', row.dataset.date]] : []),
       ['Total Bayar', rupiah(row.dataset.price)], ['Status', row.dataset.state],
     ];
     document.getElementById('invoice-body').innerHTML = details

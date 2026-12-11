@@ -22,11 +22,7 @@ if (isset($_SESSION['user_id'])) {
 
     <title>Masuk | Pemon Barbershop</title>
 
-    <script src="https://cdn.tailwindcss.com"></script>
-
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-
-    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet">
+    <link rel="stylesheet" href="../assets/css/tailwind.css">
 
     <style>
         body {

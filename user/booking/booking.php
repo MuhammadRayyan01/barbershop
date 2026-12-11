@@ -47,6 +47,7 @@ try {
     $stmt = $pdo->query(
         "SELECT additional_service_id, service_id, additional_service_name, additional_service_price{$addonImageSelect}
          FROM additional_service
+         WHERE status = 'active'
          ORDER BY additional_service_name"
     );
     $additionalServices = array_map(static function (array $row): array {

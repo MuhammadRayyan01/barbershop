@@ -90,6 +90,11 @@ document.getElementById('svc-body').addEventListener('click', async event => {
   const button = event.target.closest('[data-act]');
   if (!button) return;
 
+  if (button.dataset.act === 'additional') {
+    await openAdditionalServicesModal(button.dataset.id, button.dataset.name, button.dataset.status || 'active');
+    return;
+  }
+
   if (button.dataset.act === 'edit') {
     document.getElementById('f-id').value = button.dataset.id;
     document.getElementById('f-name').value = button.dataset.name;
@@ -150,6 +155,11 @@ if (inactiveBody) {
     const button = event.target.closest('[data-act]');
     if (!button) return;
 
+    if (button.dataset.act === 'additional') {
+      await openAdditionalServicesModal(button.dataset.id, button.dataset.name, button.dataset.status || 'inactive');
+      return;
+    }
+
     if (button.dataset.act === 'activate') {
       const confirmed = await confirmDialog({
         title: 'Aktifkan kembali layanan?',
@@ -175,6 +185,129 @@ if (inactiveBody) {
   });
 }
 
+if (additionalModal) {
+  additionalModal.addEventListener('click', async event => {
+    const button = event.target.closest('[data-add-act]');
+    if (!button) return;
+
+    const action = button.dataset.addAct;
+    const itemId = Number(button.dataset.id) || 0;
+    const itemName = button.dataset.name || '';
+    if (!itemId) return;
+
+    if (action === 'edit') {
+      setAdditionalEditMode({
+        id: itemId,
+        name: itemName,
+        price: Number(button.dataset.price || 0),
+      });
+      return;
+    }
+
+    if (action === 'deactivate') {
+      const confirmed = await confirmDialog({
+        title: 'Nonaktifkan layanan tambahan?',
+        message: `"${itemName}" akan disembunyikan dari pilihan layanan tambahan di halaman booking.`,
+        okLabel: 'Nonaktifkan',
+        danger: false,
+      });
+      if (!confirmed) return;
+      if (addEditIdInput && Number(addEditIdInput.value) === itemId) {
+        resetAdditionalForm();
+      }
+      await sendAdditionalServiceMutation({
+        action: 'deactivate',
+        additional_service_id: itemId,
+      });
+      return;
+    }
+
+    if (action === 'activate') {
+      const confirmed = await confirmDialog({
+        title: 'Aktifkan kembali layanan tambahan?',
+        message: `"${itemName}" akan tampil kembali sebagai pilihan tambahan di halaman booking.`,
+        okLabel: 'Aktifkan',
+        danger: false,
+      });
+      if (!confirmed) return;
+      await sendAdditionalServiceMutation({
+        action: 'activate',
+        additional_service_id: itemId,
+      });
+      return;
+    }
+
+    if (action === 'delete') {
+      const confirmed = await confirmDialog({
+        title: 'Hapus layanan tambahan permanen?',
+        message: `"${itemName}" akan dihapus permanen dari database dan tidak dapat dikembalikan.`,
+        okLabel: 'Hapus permanen',
+        danger: true,
+      });
+      if (!confirmed) return;
+      await sendAdditionalServiceMutation({
+        action: 'delete',
+        additional_service_id: itemId,
+      });
+    }
+  });
+}
+
+if (addCancelEditBtn) {
+  addCancelEditBtn.addEventListener('click', () => {
+    resetAdditionalForm();
+    clearAdditionalFeedback();
+  });
+}
+
+if (addPriceInput) {
+  addPriceInput.addEventListener('input', event => {
+    const rawDigits = String(event.target.value).replace(/\D/g, '');
+    event.target.value = rawDigits === '' ? '' : Number(rawDigits).toLocaleString('id-ID');
+  });
+}
+
+if (additionalForm) {
+  additionalForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    clearAdditionalFeedback();
+
+    const name = (addNameInput?.value || '').trim();
+    const rawPrice = String(addPriceInput?.value || '').replace(/\D/g, '');
+    const editId = Number(addEditIdInput?.value || 0);
+
+    if (!name || name.length > 255 || !SERVICE_NAME_PATTERN.test(name)) {
+      showAdditionalFeedback('Nama layanan tambahan wajib diisi dan maksimal 255 karakter.', false);
+      addNameInput?.focus();
+      return;
+    }
+    if (rawPrice === '' || Number(rawPrice) > 99999999.99) {
+      showAdditionalFeedback('Masukkan harga layanan tambahan yang valid.', false);
+      addPriceInput?.focus();
+      return;
+    }
+
+    const payload = editId > 0
+      ? {
+          action: 'update',
+          additional_service_id: editId,
+          additional_service_name: name,
+          additional_service_price: rawPrice,
+        }
+      : {
+          action: 'create',
+          service_id: currentAdditionalServiceId,
+          additional_service_name: name,
+          additional_service_price: rawPrice,
+        };
+
+    const result = await sendAdditionalServiceMutation(payload);
+    if (result?.success) {
+      resetAdditionalForm();
+    }
+  });
+}
+
 document.getElementById('f-price').addEventListener('input', event => {
   const value = digitsOnly(event.target.value);
   event.target.value = value ? value.toLocaleString('id-ID') : '';
@@ -193,15 +326,15 @@ serviceForm.addEventListener('submit', event => {
   const price = digitsOnly(document.getElementById('f-price').value);
   const duration = Number(document.getElementById('f-duration').value);
   const errorBox = document.getElementById('f-error');
-  if (!name || !SERVICE_NAME_PATTERN.test(name)) {
+  if (!name || name.length > 255 || !SERVICE_NAME_PATTERN.test(name)) {
     event.preventDefault();
-    errorBox.textContent = 'Nama layanan hanya boleh berisi huruf dan spasi (tanpa angka atau simbol).';
+    errorBox.textContent = 'Nama layanan wajib diisi dan maksimal 255 karakter.';
     errorBox.classList.remove('hidden');
     return;
   }
-  if (!price || !Number.isInteger(duration) || duration < 15 || duration > 240) {
+  if (!price || !Number.isInteger(duration) || duration < 15 || duration > 60) {
     event.preventDefault();
-    errorBox.textContent = 'Nama, harga, dan durasi layanan harus valid (15–240 menit).';
+    errorBox.textContent = 'Nama, harga, dan durasi layanan harus valid (15–60 menit).';
     errorBox.classList.remove('hidden');
     return;
   }

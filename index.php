@@ -19,10 +19,6 @@ $currentYear = (new DateTimeImmutable('now', new DateTimeZone(BOOKING_TIMEZONE))
   <meta name="theme-color" content="#123f3a">
   <meta name="description" content="Pemon Barbershop — pilih layanan dan jadwal reservasi secara online dengan informasi harga dan durasi yang jelas.">
   <title>Pemon Barbershop | Reservasi Grooming</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/css/tailwind.css">
 </head>
 <body data-booking-url="<?= htmlspecialchars($bookingUrl, ENT_QUOTES, 'UTF-8') ?>">
@@ -79,7 +75,7 @@ $currentYear = (new DateTimeImmutable('now', new DateTimeZone(BOOKING_TIMEZONE))
           </div>
         </div>
         <div class="hero-visual">
-          <img src="https://lh3.googleusercontent.com/aida-public/AB6AXuB8Tf3Mg_yjXNRefjUlalyweYUYwunyj57MO9xO5fjieg6Rf3kt0cCpMDM5a0Ym9-3UOQeUcAoMbyABUD9HfTCWArme0eFAT_E1cIJw1lH5_nMJxsmWuLDcIci6IxOwCAh0lRaQqhisCt8DIHCr7axY9PsJfakFmEpf_CQ5YdJfIi0GnFVc5y-YqlpbhPHuFcepBLUpDubaCv6cxpZnORHpbVILnZ_gPBrOSz2NUms" alt="Suasana ruang grooming Pemon Barbershop" fetchpriority="high">
+          <img src="/assets/img/hero-barbershop.jpg" alt="Suasana ruang grooming Pemon Barbershop" fetchpriority="high">
           <div class="visual-caption"><span>PEMON BARBERSHOP</span><strong>Perawatan yang dimulai dari jadwal yang jelas.</strong></div>
           <div class="visual-badge"><span class="material-symbols-outlined" aria-hidden="true">schedule</span><span>Reservasi sesuai jadwal tersedia</span></div>
         </div>
