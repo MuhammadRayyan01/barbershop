@@ -105,27 +105,6 @@ require __DIR__ . '/../../includes/header.php';
 
 <main class="max-w-6xl w-full mx-auto my-6 space-y-6">
 
-    <nav aria-label="Tahapan reservasi" class="flex flex-wrap items-center gap-2 text-xs md:text-sm text-gray-400 font-medium px-2">
-        <span class="text-[#0d3b36] font-bold" aria-current="step">
-            <strong class="text-[#0d3b36]">1</strong>
-            Pilih Layanan &amp; Waktu
-        </span>
-
-        <span aria-hidden="true">/</span>
-
-        <span>
-            <strong class="text-gray-400">2</strong>
-            Konfirmasi &amp; Pembayaran
-        </span>
-
-        <span aria-hidden="true">/</span>
-
-        <span>
-            <strong class="text-gray-400">3</strong>
-            Nota Reservasi
-        </span>
-    </nav>
-
     <div class="space-y-4">
 
         <div class="flex justify-between items-center px-1">

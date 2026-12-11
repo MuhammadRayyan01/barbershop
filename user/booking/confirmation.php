@@ -17,27 +17,6 @@ require __DIR__ . '/../../includes/header.php';
 
 <main class="mx-auto w-full max-w-3xl py-8">
 
-    <nav aria-label="Tahapan reservasi" class="mb-6 flex flex-wrap items-center justify-center gap-2 text-xs md:text-sm text-gray-400 font-medium px-2">
-        <a href="booking.php" class="text-gray-500 hover:text-[#0d3b36]">
-            <strong class="text-gray-700">1</strong>
-            Pilih Layanan &amp; Waktu
-        </a>
-
-        <span aria-hidden="true">/</span>
-
-        <span class="text-[#0d3b36] font-bold" aria-current="step">
-            <strong class="text-[#0d3b36]">2</strong>
-            Konfirmasi &amp; Pembayaran
-        </span>
-
-        <span aria-hidden="true">/</span>
-
-        <span>
-            <strong class="text-gray-400">3</strong>
-            Nota Reservasi
-        </span>
-    </nav>
-
     <p class="text-center text-xs font-semibold uppercase tracking-widest text-gray-500">
         Langkah 2 dari 3
     </p>
