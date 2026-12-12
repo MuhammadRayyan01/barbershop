@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../backend/middleware/require_admin_page.php';
 require_once __DIR__ . '/../backend/config/csrf.php';
 require_once __DIR__ . '/../backend/config/service_images.php';
+require_once __DIR__ . '/../backend/config/full_text_search.php';
 
 $hasImageColumn = ensureServiceImageColumns($pdo);
 $csrfToken = getCsrfToken();
@@ -267,24 +268,20 @@ $inactiveServices = [];
 $additionalServices = [];
 $allParentServices = [];
 try {
-    $imageSelect = $hasImageColumn ? 'md5(image_data) AS image_version' : 'NULL AS image_version';
+    $imageSelect = $hasImageColumn ? 'md5(s.image_data) AS image_version' : 'NULL AS image_version';
     if ($query === '') {
-        $stmt = $pdo->query("SELECT service_id, service_name, description, price, duration_minutes, status, {$imageSelect} FROM service WHERE status IN ('active', 'inactive') ORDER BY service_name");
+        $stmt = $pdo->query("SELECT s.service_id, s.service_name, s.description, s.price, s.duration_minutes, s.status, {$imageSelect} FROM service s WHERE s.status IN ('active', 'inactive') ORDER BY s.service_name");
     } else {
-        $stmt = $pdo->prepare("SELECT service_id, service_name, description, price, duration_minutes, status, {$imageSelect}
-            FROM service
-            WHERE status IN ('active', 'inactive')
-              AND (
-                to_tsvector('simple', COALESCE(s.service_name, '') || ' ' || COALESCE(s.description, '')) @@ websearch_to_tsquery('simple', :search_query)
-                OR s.service_name ILIKE :partial_name
-                OR COALESCE(s.description, '') ILIKE :partial_description
-              )
-            ORDER BY s.service_name");
-        $stmt->execute([
-            'search_query' => $query,
-            'partial_name' => '%' . $query . '%',
-            'partial_description' => '%' . $query . '%',
-        ]);
+        $serviceParams = [];
+        $serviceFtsCondition = buildFtsMatchCondition(ftsServiceVectorExpression('s'), 'service', $query, $serviceParams);
+        $serviceRankExpr = buildFtsRankExpression(ftsServiceVectorExpression('s'), 'service', $query, $serviceParams);
+        $stmt = $pdo->prepare("SELECT s.service_id, s.service_name, s.description, s.price, s.duration_minutes, s.status, {$imageSelect},
+                {$serviceRankExpr} AS search_rank
+            FROM service s
+            WHERE s.status IN ('active', 'inactive')
+              AND {$serviceFtsCondition}
+            ORDER BY search_rank DESC, s.service_name");
+        $stmt->execute($serviceParams);
     }
     foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
         $row['image_url'] = buildServiceImageUrl('service', (int) $row['service_id'], $row['image_version'] ?? null);
@@ -305,16 +302,19 @@ try {
             LEFT JOIN service s ON s.service_id = ads.service_id
             ORDER BY ads.additional_service_name");
     } else {
-        $addonStmt = $pdo->prepare("SELECT ads.additional_service_id, ads.service_id, ads.additional_service_name, ads.additional_service_price, s.service_name AS parent_service_name, {$addonImageSelect}
+        $addonParams = [];
+        $addonFtsCondition = buildFtsMatchCondition(ftsAdditionalServiceVectorExpression('ads'), 'addon', $query, $addonParams);
+        $parentFtsCondition = buildFtsMatchCondition(ftsServiceVectorExpression('s'), 'parent', $query, $addonParams);
+        $addonRankExpr = buildFtsRankExpression(ftsAdditionalServiceVectorExpression('ads'), 'addon', $query, $addonParams);
+        $parentRankExpr = buildFtsRankExpression(ftsServiceVectorExpression('s'), 'parent', $query, $addonParams);
+        $addonStmt = $pdo->prepare("SELECT ads.additional_service_id, ads.service_id, ads.additional_service_name, ads.additional_service_price, s.service_name AS parent_service_name, {$addonImageSelect},
+                GREATEST({$addonRankExpr}, COALESCE({$parentRankExpr}, 0) * 0.8) AS search_rank
             FROM additional_service ads
             LEFT JOIN service s ON s.service_id = ads.service_id
-            WHERE ads.additional_service_name ILIKE :addon_query
-               OR COALESCE(s.service_name, '') ILIKE :parent_query
-            ORDER BY ads.additional_service_name");
-        $addonStmt->execute([
-            'addon_query' => '%' . $query . '%',
-            'parent_query' => '%' . $query . '%',
-        ]);
+            WHERE {$addonFtsCondition}
+               OR (s.service_id IS NOT NULL AND {$parentFtsCondition})
+            ORDER BY search_rank DESC, ads.additional_service_name");
+        $addonStmt->execute($addonParams);
     }
     foreach ($addonStmt->fetchAll(PDO::FETCH_ASSOC) as $addonRow) {
         $addonRow['image_url'] = buildServiceImageUrl('additional_service', (int) $addonRow['additional_service_id'], $addonRow['image_version'] ?? null);

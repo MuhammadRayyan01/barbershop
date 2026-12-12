@@ -161,22 +161,26 @@ try {
         $where[] = "p.payment_status = 'refunded'";
     }
     if ($query !== '') {
-        $where[] = "(
-            to_tsvector('simple', COALESCE(i.customer_name, '')) @@ websearch_to_tsquery('simple', :customer_search)
-            OR to_tsvector('simple', COALESCE(s.service_name, '') || ' ' || COALESCE(s.description, '')) @@ websearch_to_tsquery('simple', :service_search)
-            OR COALESCE(ads.additional_service_name, '') ILIKE :additional_search
-            OR i.phone_number ILIKE :phone_query
-            OR CAST(i.invoice_id AS text) = :invoice_id
-            OR CAST(r.reservation_id AS text) = :reservation_id
-        )";
-        $params += [
-            'customer_search' => $query,
-            'service_search' => $query,
-            'additional_search' => '%' . $query . '%',
-            'phone_query' => '%' . $query . '%',
-            'invoice_id' => $query,
-            'reservation_id' => $query,
+        $searchParts = [
+            buildFtsMatchCondition(ftsInvoiceCustomerVectorExpression('i'), 'customer', $query, $params),
+            buildFtsMatchCondition(ftsServiceVectorExpression('s'), 'service', $query, $params),
+            '(ads.additional_service_id IS NOT NULL AND ' . buildFtsMatchCondition(ftsAdditionalServiceVectorExpression('ads'), 'addon', $query, $params) . ')',
         ];
+        if (preg_match('/\d/', $query) === 1) {
+            $searchParts[] = 'i.phone_number ILIKE :phone_query';
+            $params['phone_query'] = '%' . $query . '%';
+        }
+        $invoiceIdMatch = extractSearchNumericId($query, ['INV-']);
+        if ($invoiceIdMatch !== null) {
+            $searchParts[] = 'i.invoice_id = :invoice_id';
+            $params['invoice_id'] = $invoiceIdMatch;
+        }
+        $reservationIdMatch = extractSearchNumericId($query, ['PMN-']);
+        if ($reservationIdMatch !== null) {
+            $searchParts[] = 'r.reservation_id = :reservation_id';
+            $params['reservation_id'] = $reservationIdMatch;
+        }
+        $where[] = '(' . implode(' OR ', $searchParts) . ')';
     }
 
     $joins = "FROM reservation r
@@ -215,7 +219,7 @@ try {
 
     $stmt = $pdo->prepare($listSql);
     foreach ($params as $key => $value) {
-        $stmt->bindValue(':' . $key, $value);
+        $stmt->bindValue(':' . $key, $value, is_int($value) ? PDO::PARAM_INT : PDO::PARAM_STR);
     }
     if (!$isExport) {
         $stmt->bindValue(':limit', $perPage, PDO::PARAM_INT);

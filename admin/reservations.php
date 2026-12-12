@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../backend/middleware/require_admin_page.php';
+require_once __DIR__ . '/../backend/config/full_text_search.php';
 
 $timezone = new DateTimeZone('Asia/Jakarta');
 $today = new DateTimeImmutable('today', $timezone);
@@ -147,24 +148,21 @@ try {
         $where[] = 'ts.slot_date >= CAST(:period_start AS date) AND ts.slot_date < CAST(:period_end AS date)';
     }
     if ($query !== '') {
-        $where[] = "(
-            to_tsvector('simple', COALESCE(u.full_name, '')) @@ websearch_to_tsquery('simple', :name_search)
-            OR u.full_name ILIKE :name_partial
-            OR to_tsvector('simple', COALESCE(s.service_name, '') || ' ' || COALESCE(s.description, '')) @@ websearch_to_tsquery('simple', :service_search)
-            OR s.service_name ILIKE :service_partial
-            OR COALESCE(ads.additional_service_name, '') ILIKE :additional_service_partial
-            OR u.phone_number ILIKE :phone_query
-            OR CAST(r.reservation_id AS text) = :id_query
-        )";
-        $params += [
-            'name_search' => $query,
-            'name_partial' => '%' . $query . '%',
-            'service_search' => $query,
-            'service_partial' => '%' . $query . '%',
-            'additional_service_partial' => '%' . $query . '%',
-            'phone_query' => '%' . $query . '%',
-            'id_query' => $query,
+        $searchParts = [
+            buildFtsMatchCondition(ftsUserNameVectorExpression('u'), 'name', $query, $params),
+            buildFtsMatchCondition(ftsServiceVectorExpression('s'), 'service', $query, $params),
+            '(ads.additional_service_id IS NOT NULL AND ' . buildFtsMatchCondition(ftsAdditionalServiceVectorExpression('ads'), 'addon', $query, $params) . ')',
         ];
+        if (preg_match('/\d/', $query) === 1) {
+            $searchParts[] = 'u.phone_number ILIKE :phone_query';
+            $params['phone_query'] = '%' . $query . '%';
+        }
+        $reservationIdMatch = extractSearchNumericId($query, ['PMN-']);
+        if ($reservationIdMatch !== null) {
+            $searchParts[] = 'r.reservation_id = :id_query';
+            $params['id_query'] = $reservationIdMatch;
+        }
+        $where[] = '(' . implode(' OR ', $searchParts) . ')';
     }
     $whereSql = implode(' AND ', $where);
     $joins = "FROM reservation r
@@ -189,7 +187,9 @@ try {
         WHERE $whereSql
         ORDER BY $orderBySql
         LIMIT :limit OFFSET :offset");
-    foreach ($params as $key => $value) $stmt->bindValue(':' . $key, $value);
+    foreach ($params as $key => $value) {
+        $stmt->bindValue(':' . $key, $value, is_int($value) ? PDO::PARAM_INT : PDO::PARAM_STR);
+    }
     $stmt->bindValue(':limit', $perPage, PDO::PARAM_INT);
     $stmt->bindValue(':offset', ($page - 1) * $perPage, PDO::PARAM_INT);
     $stmt->execute();

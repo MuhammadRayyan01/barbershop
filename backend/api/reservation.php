@@ -6,6 +6,7 @@ require_once __DIR__ . '/../config/response.php';
 require_once __DIR__ . '/../config/session.php';
 require_once __DIR__ . '/../config/midtrans.php';
 require_once __DIR__ . '/../config/refund_reconciliation.php';
+require_once __DIR__ . '/../config/full_text_search.php';
 require_once __DIR__ . '/../middleware/auth_require.php';
 
 $method = $_SERVER['REQUEST_METHOD'] ?? '';
