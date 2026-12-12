@@ -5,6 +5,7 @@ require_once __DIR__ . '/../middleware/require_admin_api.php';
 require_once __DIR__ . '/../config/csrf.php';
 require_once __DIR__ . '/../config/request.php';
 require_once __DIR__ . '/../config/service_images.php';
+require_once __DIR__ . '/../config/full_text_search.php';
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 if (!in_array($method, ['GET', 'POST', 'PATCH', 'DELETE'], true)) {
@@ -14,20 +15,33 @@ if (!in_array($method, ['GET', 'POST', 'PATCH', 'DELETE'], true)) {
 
 if ($method === 'GET') {
     $status = $_GET['status'] ?? 'active';
+    $query = trim((string) ($_GET['q'] ?? ''));
     if (!in_array($status, ['active', 'inactive', 'all'], true)) {
         jsonResponse(422, ['success' => false, 'message' => 'Unsupported service status.']);
     }
     try {
         $hasImageColumn = ensureServiceImageColumns($pdo);
-        $imageSelect = $hasImageColumn ? ', md5(image_data) AS image_version' : ', NULL AS image_version';
-        $sql = "SELECT service_id, service_name, description, price, duration_minutes, status, created_at, updated_at{$imageSelect} FROM service";
-        if ($status !== 'all') $sql .= ' WHERE status = :status';
-        $sql .= ' ORDER BY service_name';
+        $imageSelect = $hasImageColumn ? ', md5(s.image_data) AS image_version' : ', NULL AS image_version';
+        $where = [];
+        $params = [];
+        if ($status !== 'all') {
+            $where[] = 's.status = :status';
+            $params['status'] = $status;
+        }
+        $rankSelect = '';
+        $orderBy = 's.service_name';
+        if ($query !== '') {
+            $where[] = buildFtsMatchCondition(ftsServiceVectorExpression('s'), 'service', $query, $params);
+            $rankSelect = ', ' . buildFtsRankExpression(ftsServiceVectorExpression('s'), 'service', $query, $params) . ' AS search_rank';
+            $orderBy = 'search_rank DESC, s.service_name';
+        }
+        $whereSql = $where !== [] ? ' WHERE ' . implode(' AND ', $where) : '';
+        $sql = "SELECT s.service_id, s.service_name, s.description, s.price, s.duration_minutes, s.status, s.created_at, s.updated_at{$imageSelect}{$rankSelect} FROM service s{$whereSql} ORDER BY {$orderBy}";
         $stmt = $pdo->prepare($sql);
-        if ($status !== 'all') $stmt->execute(['status' => $status]); else $stmt->execute();
+        $stmt->execute($params);
         $rows = array_map(static function (array $row): array {
             $row['image_url'] = buildServiceImageUrl('service', (int) $row['service_id'], $row['image_version'] ?? null);
-            unset($row['image_version']);
+            unset($row['image_version'], $row['search_rank']);
             return $row;
         }, $stmt->fetchAll(PDO::FETCH_ASSOC));
         jsonResponse(200, ['success' => true, 'csrf_token' => getCsrfToken(), 'data' => $rows]);

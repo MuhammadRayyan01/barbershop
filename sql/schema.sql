@@ -504,3 +504,28 @@ on public.reservation_schedule_change (reservation_id, created_at desc);
 create unique index unique_payment_refund_key
 on public.payment (refund_key)
 where refund_key is not null;
+
+-- full-text search GIN indexes
+
+create index idx_users_full_name_fts
+on public.users using gin (
+    to_tsvector('simple', coalesce(full_name, ''))
+);
+
+create index idx_service_name_description_fts
+on public.service using gin (
+    to_tsvector(
+        'simple',
+        coalesce(service_name, '') || ' ' || coalesce(description, '')
+    )
+);
+
+create index idx_additional_service_name_fts
+on public.additional_service using gin (
+    to_tsvector('simple', coalesce(additional_service_name, ''))
+);
+
+create index idx_invoice_customer_name_fts
+on public.invoice using gin (
+    to_tsvector('simple', coalesce(customer_name, ''))
+);
