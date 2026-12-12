@@ -270,14 +270,19 @@
                     return;
                 }
 
-                if (result?.booking_status === 'manual_review') {
+                if (
+                    result?.booking_status === 'manual_review' ||
+                    result?.booking_status === 'late_payment_refund'
+                ) {
                     verifyOnly = false;
                     showPaymentMessage(
                         result.message || 'Pembayaran diterima, tetapi reservasi perlu diperiksa admin.',
                         'info'
                     );
                     button.disabled = true;
-                    button.textContent = 'Pembayaran diterima';
+                    button.textContent = result.booking_status === 'late_payment_refund'
+                        ? 'Refund Diproses'
+                        : 'Pembayaran diterima';
                     return;
                 }
 
@@ -356,11 +361,26 @@
                     return;
                 }
 
-                // Paid at Midtrans, but the booking needs manual review.
-                if (result?.booking_status === 'manual_review') {
+                // Paid at Midtrans after hold expiry or when manual review is needed.
+                if (
+                    result?.booking_status === 'manual_review' ||
+                    result?.booking_status === 'late_payment_refund'
+                ) {
                     awaitingVerification = false;
-                    showPaymentMessage(result.message, 'error');
-                    button.textContent = 'Hubungi barbershop';
+                    showPaymentMessage(
+                        result.message || 'Pembayaran diterima setelah waktu hold berakhir dan telah dicatat untuk refund.',
+                        'error'
+                    );
+                    button.textContent = result.booking_status === 'late_payment_refund'
+                        ? 'Buka Dashboard untuk Refund'
+                        : 'Hubungi barbershop';
+                    if (result.booking_status === 'late_payment_refund') {
+                        button.disabled = false;
+                        button.onclick = (e) => {
+                            e.preventDefault();
+                            window.location.assign('../dashboard/index.php');
+                        };
+                    }
                     return;
                 }
 

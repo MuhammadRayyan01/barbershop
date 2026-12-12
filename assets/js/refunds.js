@@ -74,7 +74,11 @@ refundBody.addEventListener('click', async event => {
       ['No. Invoice', row.dataset.invoice], ['Pelanggan', row.dataset.name],
       ['Telepon', row.dataset.phone], ['Layanan', row.dataset.service],
       ...(row.dataset.date ? [['Tanggal', row.dataset.date]] : []),
-      ['Total Bayar', rupiah(row.dataset.price)], ['Status', row.dataset.state],
+      ['Total Bayar', rupiah(row.dataset.price)],
+      ['Metode Refund', row.dataset.refundMethod === 'manual' ? 'Manual (transfer toko)' : 'Midtrans Gateway'],
+      ...(row.dataset.refundDestination ? [['Tujuan Refund', row.dataset.refundDestination]] : []),
+      ...(row.dataset.refundReason ? [['Alasan', row.dataset.refundReason]] : []),
+      ['Status', row.dataset.state],
     ];
     document.getElementById('invoice-body').innerHTML = details
       .map(([label, value]) => `<dt class="text-slate-500">${esc(label)}</dt><dd class="col-span-2 font-semibold">${esc(value)}</dd>`)
@@ -83,9 +87,13 @@ refundBody.addEventListener('click', async event => {
     return;
   }
 
+  const destinationText = row.dataset.refundDestination
+    ? ` ke ${row.dataset.refundDestination}`
+    : ' (pelanggan belum mengisi rekening/e-wallet tujuan — konfirmasi terlebih dahulu)';
+
   const confirmed = await confirmDialog({
     title: 'Konfirmasi refund manual?',
-    message: `Pastikan dana ${rupiah(row.dataset.price)} benar-benar sudah dikirim kepada ${row.dataset.name}.`,
+    message: `Pastikan dana ${rupiah(row.dataset.price)} benar-benar sudah dikirim kepada ${row.dataset.name}${destinationText}.`,
     okLabel: 'Dana sudah dikirim',
   });
   if (!confirmed) return;
