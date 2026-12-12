@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/../backend/middleware/require_admin_page.php';
 require_once __DIR__ . '/../backend/config/csrf.php';
-require_once __DIR__ . '/../backend/config/full_text_search.php';
+require_once __DIR__ . '/../backend/config/refund_reconciliation.php';
 
 $csrfToken = getCsrfToken();
 $requestMethod = $_SERVER['REQUEST_METHOD'] ?? 'GET';
@@ -92,10 +92,22 @@ if ($requestMethod === 'POST') {
     $reservationId = filter_var($_POST['reservation_id'] ?? null, FILTER_VALIDATE_INT);
     try {
         if (!$reservationId || $reservationId < 1) throw new InvalidArgumentException('ID reservasi tidak valid.');
-        $stmt = $pdo->prepare("UPDATE payment p SET payment_status = 'refunded', updated_at = CURRENT_TIMESTAMP FROM reservation r WHERE r.reservation_id = p.reservation_id AND p.reservation_id = :id AND p.payment_status = 'paid' AND r.reservation_status = 'inactive' RETURNING p.reservation_id");
+        $stmt = $pdo->prepare("UPDATE payment p
+            SET payment_status = 'refunded',
+                refund_status = 'completed',
+                refunded_at = clock_timestamp() AT TIME ZONE 'Asia/Jakarta',
+                updated_at = CURRENT_TIMESTAMP
+            FROM reservation r
+            WHERE r.reservation_id = p.reservation_id
+              AND p.reservation_id = :id
+              AND p.payment_status = 'paid'
+              AND p.refund_method = 'manual'
+              AND p.refund_status = 'pending'
+              AND r.reservation_status = 'inactive'
+            RETURNING p.reservation_id");
         $stmt->execute(['id' => $reservationId]);
-        if (!$stmt->fetchColumn()) throw new InvalidArgumentException('Refund hanya dapat dicatat untuk reservasi yang dibatalkan dan sudah dibayar.');
-        $_SESSION['admin_flash'] = 'Status refund dicatat. Pastikan dana sudah dikembalikan secara terpisah.';
+        if (!$stmt->fetchColumn()) throw new InvalidArgumentException('Refund manual hanya dapat dicatat selesai untuk reservasi dibatalkan dengan metode refund manual yang berstatus menunggu.');
+        $_SESSION['admin_flash'] = 'Status refund manual dicatat selesai. Pastikan dana sudah dikirim ke rekening/e-wallet pelanggan.';
         header('Location: ' . $buildRefundsUrl());
         exit;
     } catch (InvalidArgumentException $e) {
@@ -184,9 +196,19 @@ try {
     $totalPages = max(1, (int) ceil($totalFiltered / $perPage));
     $page = min($page, $totalPages);
 
+    $hasDestinationColumns = paymentHasRefundDestinationColumns($pdo);
+    $destinationSelectSql = $hasDestinationColumns
+        ? 'p.refund_destination_channel, p.refund_destination_account, p.refund_destination_name,'
+        : 'NULL::text AS refund_destination_channel, NULL::text AS refund_destination_account, NULL::text AS refund_destination_name,';
+
     $listSql = "SELECT r.reservation_id, i.invoice_id, i.customer_name, i.phone_number,
-            s.service_name, ads.additional_service_name, i.total_payment, i.created_at, p.payment_status,
+            s.service_name, ads.additional_service_name, i.total_payment, i.created_at,
+            p.payment_status, p.payment_type, p.refund_method, p.refund_status, p.refund_reason,
+            $destinationSelectSql
             CASE WHEN p.payment_status = 'refunded' THEN 'refunded'
+                 WHEN p.payment_status = 'paid' AND p.refund_method = 'manual' AND p.refund_status = 'pending' THEN 'manual_pending'
+                 WHEN p.payment_status = 'paid' AND p.refund_method = 'gateway' AND p.refund_status = 'pending' THEN 'gateway_pending'
+                 WHEN p.payment_status = 'paid' AND p.refund_status = 'failed' THEN 'failed'
                  ELSE 'waiting' END AS state
         $joins
         WHERE $whereSql
@@ -219,17 +241,43 @@ if ($isExport) {
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="refund-history.csv"');
     $output = fopen('php://output', 'wb');
-    fputcsv($output, ['Invoice ID', 'Reservation ID', 'Date', 'Customer', 'Phone', 'Service', 'Additional service', 'Total', 'Refund Status']);
+    fputcsv($output, ['Invoice ID', 'Reservation ID', 'Date', 'Customer', 'Phone', 'Service', 'Additional service', 'Total', 'Refund Method', 'Refund Status', 'Destination Channel', 'Destination Account', 'Destination Name']);
     foreach ($refunds as $refund) {
-        fputcsv($output, [$refund['invoice_id'], $refund['reservation_id'], $refund['created_at'], $refund['customer_name'], $refund['phone_number'], $refund['service_name'], $refund['additional_service_name'] ?? '', $refund['total_payment'], $refund['state']]);
+        fputcsv($output, [
+            $refund['invoice_id'],
+            $refund['reservation_id'],
+            $refund['created_at'],
+            $refund['customer_name'],
+            $refund['phone_number'],
+            $refund['service_name'],
+            $refund['additional_service_name'] ?? '',
+            $refund['total_payment'],
+            $refund['refund_method'] ?? '',
+            $refund['state'],
+            $refund['refund_destination_channel'] ?? '',
+            $refund['refund_destination_account'] ?? '',
+            $refund['refund_destination_name'] ?? '',
+        ]);
     }
     fclose($output);
     exit;
 }
 
 $escape = static fn($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
-$stateLabels = ['waiting' => 'Menunggu Refund', 'refunded' => 'Refund Selesai Dicatat'];
-$stateClasses = ['waiting' => 'bg-amber-100 text-amber-700', 'refunded' => 'bg-emerald-100 text-emerald-800'];
+$stateLabels = [
+    'manual_pending' => 'Menunggu Refund Manual',
+    'gateway_pending' => 'Diproses Midtrans',
+    'failed' => 'Refund Gagal',
+    'waiting' => 'Menunggu Refund',
+    'refunded' => 'Refund Selesai Dicatat',
+];
+$stateClasses = [
+    'manual_pending' => 'bg-amber-100 text-amber-800',
+    'gateway_pending' => 'bg-blue-50 text-blue-700',
+    'failed' => 'bg-red-100 text-red-700',
+    'waiting' => 'bg-slate-100 text-slate-700',
+    'refunded' => 'bg-emerald-100 text-emerald-800',
+];
 $adminPageTitle = 'Refunds & Invoices | Pemon Admin';
 $adminPageScript = '../assets/js/refunds.js';
 ?>
@@ -324,18 +372,50 @@ $adminPageScript = '../assets/js/refunds.js';
                       $createdAtLabel = (string) $refund['created_at'];
                   }
               }
+              $destChannel = trim((string) ($refund['refund_destination_channel'] ?? ''));
+              $destAccount = trim((string) ($refund['refund_destination_account'] ?? ''));
+              $destName = trim((string) ($refund['refund_destination_name'] ?? ''));
+              $hasDestination = $destChannel !== '' && $destAccount !== '' && $destName !== '';
+              $destinationSummary = $hasDestination
+                  ? ($destChannel . ' - ' . $destAccount . ' (a.n. ' . $destName . ')')
+                  : '';
+              $rowState = $refund['state'] ?? 'waiting';
+              $rowStateLabel = $stateLabels[$rowState] ?? 'Menunggu Refund';
+              $rowStateClass = $stateClasses[$rowState] ?? 'bg-slate-100 text-slate-700';
+              $canMarkManualComplete = $rowState === 'manual_pending';
             ?>
-              <tr class="refund-row hover:bg-slate-50" data-id="<?= (int) $refund['reservation_id'] ?>" data-name="<?= $escape($refund['customer_name']) ?>" data-phone="<?= $escape($refund['phone_number']) ?>" data-service="<?= $escape($refund['service_name']) ?>" data-invoice="INV-<?= str_pad((string) $refund['invoice_id'], 6, '0', STR_PAD_LEFT) ?>" data-date="<?= $escape($createdAtLabel) ?>" data-price="<?= $escape($refund['total_payment']) ?>" data-state="<?= $escape($stateLabels[$refund['state']]) ?>">
+              <tr class="refund-row hover:bg-slate-50"
+                  data-id="<?= (int) $refund['reservation_id'] ?>"
+                  data-name="<?= $escape($refund['customer_name']) ?>"
+                  data-phone="<?= $escape($refund['phone_number']) ?>"
+                  data-service="<?= $escape($refund['service_name']) ?>"
+                  data-invoice="INV-<?= str_pad((string) $refund['invoice_id'], 6, '0', STR_PAD_LEFT) ?>"
+                  data-date="<?= $escape($createdAtLabel) ?>"
+                  data-price="<?= $escape($refund['total_payment']) ?>"
+                  data-state="<?= $escape($rowStateLabel) ?>"
+                  data-refund-method="<?= $escape($refund['refund_method'] ?? 'gateway') ?>"
+                  data-refund-destination="<?= $escape($destinationSummary) ?>"
+                  data-refund-reason="<?= $escape($refund['refund_reason'] ?? '') ?>">
                 <td class="px-4 py-4 text-slate-500"><?= (($page - 1) * $perPage) + $index + 1 ?></td>
                 <td class="px-4 py-4">
                   <p class="font-bold"><?= $escape($refund['customer_name']) ?></p>
                   <p class="text-xs text-slate-500"><?= $escape($refund['phone_number']) ?> <span class="ml-2">&bull; INV-<?= str_pad((string) $refund['invoice_id'], 6, '0', STR_PAD_LEFT) ?></span><?php if ($createdAtLabel !== ''): ?><span class="ml-2">&bull; <?= $escape($createdAtLabel) ?></span><?php endif; ?></p>
                 </td>
-                <td class="px-4 py-4"><p class="font-bold"><?= $escape($refund['service_name']) ?></p><?php if (!empty($refund['additional_service_name'])): ?><p class="text-xs text-slate-500">+ <?= $escape($refund['additional_service_name']) ?></p><?php endif; ?><p class="text-xs text-slate-500">Reservasi #<?= (int) $refund['reservation_id'] ?></p></td>
+                <td class="px-4 py-4"><p class="font-bold"><?= $escape($refund['service_name']) ?></p><?php if (!empty($refund['additional_service_name'])): ?><p class="text-xs text-slate-500">+ <?= $escape($refund['additional_service_name']) ?></p><?php endif; ?><p class="text-xs text-slate-500">Reservasi #<?= (int) $refund['reservation_id'] ?></p><?php if (!empty($refund['refund_reason'])): ?><p class="text-[11px] text-slate-500 mt-0.5"><?= $escape($refund['refund_reason']) ?></p><?php endif; ?></td>
                 <td class="px-4 py-4 font-bold whitespace-nowrap">Rp <?= number_format((float) $refund['total_payment'], 0, ',', '.') ?></td>
-                <td class="px-4 py-4"><span class="inline-flex rounded-full px-3 py-1 text-[11px] font-semibold <?= $stateClasses[$refund['state']] ?>"><?= $escape($stateLabels[$refund['state']]) ?></span></td>
+                <td class="px-4 py-4">
+                  <span class="inline-flex rounded-full px-3 py-1 text-[11px] font-semibold <?= $rowStateClass ?>"><?= $escape($rowStateLabel) ?></span>
+                  <?php if (($refund['refund_method'] ?? '') === 'manual'): ?>
+                    <?php if ($hasDestination): ?>
+                      <p class="mt-1.5 text-xs text-slate-700 font-medium"><?= $escape($destChannel) ?> &middot; <span class="font-mono"><?= $escape($destAccount) ?></span></p>
+                      <p class="text-[11px] text-slate-500">a.n. <?= $escape($destName) ?></p>
+                    <?php elseif ($rowState === 'manual_pending'): ?>
+                      <p class="mt-1.5 text-[11px] text-amber-700">Tujuan rekening/e-wallet belum diisi pelanggan</p>
+                    <?php endif; ?>
+                  <?php endif; ?>
+                </td>
                 <td class="px-4 py-4 text-right">
-                  <?php if ($refund['state'] === 'waiting'): ?><button type="button" data-act="refund" class="rounded-lg bg-[#0d3b36] px-4 py-2.5 text-xs font-bold text-white">Catat Refund Selesai</button>
+                  <?php if ($canMarkManualComplete): ?><button type="button" data-act="refund" class="rounded-lg bg-[#0d3b36] px-4 py-2.5 text-xs font-bold text-white">Catat Refund Selesai</button>
                   <?php else: ?><button type="button" data-act="invoice" class="rounded-lg bg-indigo-50 px-4 py-2 text-xs font-semibold">Lihat Invoice</button><?php endif; ?>
                 </td>
               </tr>

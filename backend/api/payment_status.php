@@ -9,6 +9,7 @@ require_once __DIR__ . '/../config/response.php';
 require_once __DIR__ . '/../config/csrf.php';
 require_once __DIR__ . '/../config/midtrans.php';
 require_once __DIR__ . '/../config/payment_finalization.php';
+require_once __DIR__ . '/../config/refund_reconciliation.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -141,6 +142,45 @@ if (
     ]);
 }
 
+if (!empty($hold['reservation_id'])) {
+    $existingRefund = null;
+
+    try {
+        $refundStmt = $pdo->prepare("
+            SELECT payment_status::text AS payment_status, refund_status, refund_method
+            FROM payment
+            WHERE reservation_id = :reservation_id
+            LIMIT 1
+        ");
+        $refundStmt->execute([':reservation_id' => (int) $hold['reservation_id']]);
+        $existingRefund = $refundStmt->fetch(PDO::FETCH_ASSOC) ?: null;
+    } catch (PDOException $e) {
+        error_log('Payment status late-refund lookup error: ' . $e->getMessage());
+    }
+
+    $existingPaymentStatus = $existingRefund['payment_status'] ?? 'paid';
+    $existingRefundStatus = $existingRefund['refund_status'] ?? 'pending';
+    $existingRefundMethod = $existingRefund['refund_method'] ?? 'manual';
+
+    $lateMessage = $existingPaymentStatus === 'cancelled'
+        ? 'Your booking hold expired before payment completed. The card charge has been cancelled automatically.'
+        : ($existingRefundMethod === 'manual'
+            ? 'Your booking hold expired before payment completed. Your payment has been recorded for a manual refund—please open your dashboard to provide your bank or e-wallet details.'
+            : 'Your booking hold expired before payment completed. Your payment has been recorded for an automatic refund.');
+
+    jsonResponse(202, [
+        'success' => false,
+        'payment_status' => $existingPaymentStatus,
+        'booking_status' => 'late_payment_refund',
+        'refund_status' => $existingRefundStatus,
+        'refund_method' => $existingRefundMethod,
+        'message' => $lateMessage,
+        'data' => [
+            'reservation_id' => (int) $hold['reservation_id']
+        ]
+    ]);
+}
+
 // Check Midtrans order ID
 
 $orderId = $hold['midtrans_order_id'] ?? null;
@@ -248,6 +288,36 @@ if ($isPaid) {
             $pdo,
             $transaction
         );
+
+        if (!empty($result['late_payment'])) {
+            $lateOutcome = processLatePaymentRefund(
+                $pdo,
+                $orderId,
+                $transaction
+            );
+
+            $outcomePaymentStatus = $lateOutcome['payment_status'] ?? ($result['payment_status'] ?? 'paid');
+            $outcomeRefundStatus = $lateOutcome['refund_status'] ?? ($result['refund_status'] ?? 'pending');
+            $outcomeRefundMethod = $lateOutcome['refund_method'] ?? ($result['refund_method'] ?? 'manual');
+
+            $lateMessage = $outcomePaymentStatus === 'cancelled'
+                ? 'Your booking hold expired before payment completed. The card charge has been cancelled automatically.'
+                : ($outcomeRefundMethod === 'manual'
+                    ? 'Your booking hold expired before payment completed. Your payment has been recorded for a manual refund—please open your dashboard to provide your bank or e-wallet details.'
+                    : 'Your booking hold expired before payment completed. Your payment has been recorded for an automatic refund.');
+
+            jsonResponse(202, [
+                'success' => false,
+                'payment_status' => $outcomePaymentStatus,
+                'booking_status' => 'late_payment_refund',
+                'refund_status' => $outcomeRefundStatus,
+                'refund_method' => $outcomeRefundMethod,
+                'message' => $lateMessage,
+                'data' => [
+                    'reservation_id' => $result['reservation_id']
+                ]
+            ]);
+        }
 
         jsonResponse(200, [
             'success' => true,

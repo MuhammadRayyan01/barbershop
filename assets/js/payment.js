@@ -93,12 +93,16 @@ document.addEventListener('DOMContentLoaded', () => {
             return 'paid';
         }
 
-        if (result.booking_status === 'manual_review') {
+        if (
+            result.booking_status === 'manual_review' ||
+            result.booking_status === 'late_payment_refund'
+        ) {
             showMessage(
+                result.message ||
                 'Your payment was received, but your booking needs further review. Please contact the barbershop.'
             );
 
-            return 'manual_review';
+            return result.booking_status;
         }
 
         return result.payment_status || 'unknown';
@@ -115,7 +119,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 if (
                     status === 'paid' ||
-                    status === 'manual_review'
+                    status === 'manual_review' ||
+                    status === 'late_payment_refund'
                 ) {
                     return;
                 }

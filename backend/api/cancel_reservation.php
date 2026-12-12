@@ -87,6 +87,56 @@ if ($reservationId === false || $reservationId === null || $reservationId <= 0) 
     ]);
 }
 
+// Parse optional manual refund destination details (bank or e-wallet).
+$refundDestination = null;
+if (array_key_exists('refund_destination', $data) && $data['refund_destination'] !== null) {
+    if (!is_array($data['refund_destination'])) {
+        jsonResponse(422, [
+            'success' => false,
+            'message' => 'Manual refund account details must be an object.'
+        ]);
+    }
+
+    $destChannel = trim((string) ($data['refund_destination']['channel'] ?? ''));
+    $destAccount = trim((string) ($data['refund_destination']['account'] ?? ''));
+    $destName = trim((string) ($data['refund_destination']['name'] ?? ''));
+
+    if ($destChannel !== '' || $destAccount !== '' || $destName !== '') {
+        $channelLen = function_exists('mb_strlen') ? mb_strlen($destChannel, 'UTF-8') : strlen($destChannel);
+        $accountLen = function_exists('mb_strlen') ? mb_strlen($destAccount, 'UTF-8') : strlen($destAccount);
+        $nameLen = function_exists('mb_strlen') ? mb_strlen($destName, 'UTF-8') : strlen($destName);
+
+        if ($channelLen < 2 || $channelLen > 60) {
+            jsonResponse(422, [
+                'success' => false,
+                'message' => 'Please enter a valid bank or e-wallet name (2-60 characters).'
+            ]);
+        }
+
+        if ($accountLen < 4 || $accountLen > 100 || !preg_match('/^[A-Za-z0-9\s\-+]+$/', $destAccount)) {
+            jsonResponse(422, [
+                'success' => false,
+                'message' => 'Please enter a valid bank account or e-wallet number (4-100 characters).'
+            ]);
+        }
+
+        if ($nameLen < 2 || $nameLen > 120) {
+            jsonResponse(422, [
+                'success' => false,
+                'message' => 'Please enter the account holder name (2-120 characters).'
+            ]);
+        }
+
+        $refundDestination = [
+            'channel' => $destChannel,
+            'account' => $destAccount,
+            'name' => $destName
+        ];
+    }
+}
+
+$hasDestinationColumns = paymentHasRefundDestinationColumns($pdo);
+
 // Normalize monetary values without floating-point arithmetic.
 $normalizeAmount = static function (mixed $amount): ?string {
     if (
@@ -115,6 +165,16 @@ $normalizeAmount = static function (mixed $amount): ?string {
 try {
     $pdo->beginTransaction();
 
+    $destinationSelectSql = $hasDestinationColumns
+        ? ',
+            p.refund_destination_channel,
+            p.refund_destination_account,
+            p.refund_destination_name'
+        : ',
+            NULL::text AS refund_destination_channel,
+            NULL::text AS refund_destination_account,
+            NULL::text AS refund_destination_name';
+
     $stmt = $pdo->prepare("
         SELECT
             r.reservation_id,
@@ -134,7 +194,9 @@ try {
             p.transaction_reference,
             p.payment_type,
             p.refund_status,
+            p.refund_method,
             p.refund_key
+            $destinationSelectSql
         FROM reservation r
         INNER JOIN invoice i
             ON i.reservation_id = r.reservation_id
@@ -224,6 +286,80 @@ try {
         ]);
     }
 
+    // Save or update manual refund destination details on an existing pending manual refund
+    // (covers customer-cancelled VA, admin-cancelled cash/VA, and late VA payments).
+    if (
+        $booking['payment_status'] === 'paid' &&
+        $booking['refund_status'] === 'pending' &&
+        ($booking['refund_method'] ?? '') === 'manual'
+    ) {
+        if ($refundDestination !== null) {
+            if ($hasDestinationColumns) {
+                $destUpdate = $pdo->prepare("
+                    UPDATE payment
+                    SET refund_destination_channel = :channel,
+                        refund_destination_account = :account,
+                        refund_destination_name = :name,
+                        updated_at = clock_timestamp() AT TIME ZONE 'Asia/Jakarta'
+                    WHERE payment_id = :payment_id
+                      AND payment_status = 'paid'
+                      AND refund_status = 'pending'
+                      AND refund_method = 'manual'
+                ");
+                $destUpdate->execute([
+                    ':channel' => $refundDestination['channel'],
+                    ':account' => $refundDestination['account'],
+                    ':name' => $refundDestination['name'],
+                    ':payment_id' => $booking['payment_id']
+                ]);
+            }
+
+            $pdo->commit();
+
+            jsonResponse(200, [
+                'success' => true,
+                'payment_status' => 'paid',
+                'refund_status' => 'pending',
+                'refund_method' => 'manual',
+                'refund_destination' => $refundDestination,
+                'message' => 'Your manual refund account details have been saved. The barbershop will transfer your refund to this account.'
+            ]);
+        }
+
+        $existingDestination = (
+            !empty($booking['refund_destination_channel']) &&
+            !empty($booking['refund_destination_account']) &&
+            !empty($booking['refund_destination_name'])
+        ) ? [
+            'channel' => $booking['refund_destination_channel'],
+            'account' => $booking['refund_destination_account'],
+            'name' => $booking['refund_destination_name']
+        ] : null;
+
+        if (!$isAdmin && $existingDestination === null) {
+            $pdo->rollBack();
+
+            jsonResponse(422, [
+                'success' => false,
+                'requires_refund_destination' => true,
+                'refund_method' => 'manual',
+                'refund_status' => 'pending',
+                'message' => 'Please provide your bank or e-wallet account details so the barbershop can send your manual refund.'
+            ]);
+        }
+
+        $pdo->commit();
+
+        jsonResponse(200, [
+            'success' => true,
+            'payment_status' => 'paid',
+            'refund_status' => 'pending',
+            'refund_method' => 'manual',
+            'refund_destination' => $existingDestination,
+            'message' => 'This manual refund is pending transfer by the barbershop.'
+        ]);
+    }
+
     if (
         $isAdmin &&
         $booking['payment_status'] === 'paid' &&
@@ -232,6 +368,9 @@ try {
         $refundKey = is_string($booking['refund_key']) && $booking['refund_key'] !== ''
             ? $booking['refund_key']
             : 'PEMON-MANUAL-' . $booking['payment_id'] . '-' . bin2hex(random_bytes(8));
+        $destSql = ($hasDestinationColumns && $refundDestination !== null)
+            ? ', refund_destination_channel = :channel, refund_destination_account = :account, refund_destination_name = :name'
+            : '';
         $manualRefund = $pdo->prepare("
             UPDATE payment
             SET refund_status = 'pending',
@@ -240,14 +379,21 @@ try {
                 refund_reason = 'Reservation cancelled by barbershop',
                 refund_requested_at = clock_timestamp() AT TIME ZONE 'Asia/Jakarta',
                 updated_at = clock_timestamp() AT TIME ZONE 'Asia/Jakarta'
+                $destSql
             WHERE payment_id = :payment_id
               AND payment_status = 'paid'
               AND refund_status IN ('not_requested', 'pending')
         ");
-        $manualRefund->execute([
+        $manualParams = [
             ':refund_key' => $refundKey,
             ':payment_id' => $booking['payment_id']
-        ]);
+        ];
+        if ($hasDestinationColumns && $refundDestination !== null) {
+            $manualParams[':channel'] = $refundDestination['channel'];
+            $manualParams[':account'] = $refundDestination['account'];
+            $manualParams[':name'] = $refundDestination['name'];
+        }
+        $manualRefund->execute($manualParams);
         if ($manualRefund->rowCount() !== 1 && $booking['refund_status'] !== 'pending') {
             $pdo->rollBack();
             jsonResponse(409, ['success' => false, 'message' => 'The payment is not ready for a manual refund.']);
@@ -894,54 +1040,13 @@ if ($transactionStatus === 'capture') {
 
 if ($transactionStatus === 'refund') {
     $storedRefundKey = $booking['refund_key'] ?? null;
-    $refundRecords = $transaction['refunds'] ?? [];
-
-    if (
-        !is_string($storedRefundKey) ||
-        $storedRefundKey === '' ||
-        !is_array($refundRecords)
-    ) {
-        error_log('Midtrans reports refund without a valid local refund reference.');
-
-        jsonResponse(409, [
-            'success' => false,
-            'refund_status' => $booking['refund_status'],
-            'message' => 'We could not verify your refund reference. Please contact the barbershop.'
-        ]);
-    }
-
-    $matchingRefund = null;
-
-    foreach ($refundRecords as $refundRecord) {
-        if (
-            is_array($refundRecord) &&
-            isset($refundRecord['refund_key']) &&
-            is_string($refundRecord['refund_key']) &&
-            hash_equals($storedRefundKey, $refundRecord['refund_key'])
-        ) {
-            $matchingRefund = $refundRecord;
-            break;
-        }
-    }
-
-    if ($matchingRefund === null) {
-        error_log('Midtrans refund status has no matching local refund key.');
-
-        jsonResponse(409, [
-            'success' => false,
-            'refund_status' => $booking['refund_status'],
-            'message' => 'The refund could not be matched to your request. Please contact the barbershop.'
-        ]);
-    }
-
-    $recordedRefundAmount = $normalizeAmount(
-        $matchingRefund['refund_amount'] ?? null
+    $inspection = midtransInspectFullRefund(
+        $transaction,
+        $paymentAmount,
+        is_string($storedRefundKey) ? $storedRefundKey : null
     );
 
-    if (
-        $recordedRefundAmount === null ||
-        $recordedRefundAmount !== $paymentAmount
-    ) {
+    if ($inspection['status'] === 'amount_mismatch') {
         error_log('Midtrans refund amount does not match the original payment.');
 
         jsonResponse(409, [
@@ -951,30 +1056,32 @@ if ($transactionStatus === 'refund') {
         ]);
     }
 
-    // If the bank has already confirmed the refund, finish it now instead of
-    // waiting for a webhook that may never reach this server.
-    try {
-        $completion = completeConfirmedMidtransRefund(
-            $pdo,
-            $orderId,
-            $transaction
-        );
-    } catch (Throwable $e) {
-        error_log('Refund completion error: ' . $e->getMessage());
+    if ($inspection['status'] === 'confirmed') {
+        // If the bank has already confirmed the refund, finish it now instead of
+        // waiting for a webhook that may never reach this server.
+        try {
+            $completion = completeConfirmedMidtransRefund(
+                $pdo,
+                $orderId,
+                $transaction
+            );
+        } catch (Throwable $e) {
+            error_log('Refund completion error: ' . $e->getMessage());
 
-        $completion = 'error';
-    }
+            $completion = 'error';
+        }
 
-    if (
-        $completion === 'completed' ||
-        $completion === 'already_completed'
-    ) {
-        jsonResponse(200, [
-            'success' => true,
-            'payment_status' => 'refunded',
-            'refund_status' => 'completed',
-            'message' => 'Your refund has been confirmed by the bank.'
-        ]);
+        if (
+            $completion === 'completed' ||
+            $completion === 'already_completed'
+        ) {
+            jsonResponse(200, [
+                'success' => true,
+                'payment_status' => 'refunded',
+                'refund_status' => 'completed',
+                'message' => 'Your refund has been confirmed by the bank.'
+            ]);
+        }
     }
 
     jsonResponse(200, [
@@ -1067,6 +1174,32 @@ try {
             ? 'gateway'
             : 'manual');
 
+    // Collect the customer's bank or e-wallet details before finalizing a customer-initiated manual refund.
+    $hasExistingDestination = (
+        !empty($booking['refund_destination_channel']) &&
+        !empty($booking['refund_destination_account']) &&
+        !empty($booking['refund_destination_name'])
+    );
+
+    if (
+        $refundMethod === 'manual' &&
+        !$isAdmin &&
+        $refundDestination === null &&
+        !$hasExistingDestination
+    ) {
+        $pdo->rollBack();
+
+        jsonResponse(422, [
+            'success' => false,
+            'requires_refund_destination' => true,
+            'refund_method' => 'manual',
+            'payment_type' => is_string($transaction['payment_type'] ?? null)
+                ? $transaction['payment_type']
+                : null,
+            'message' => 'This payment method requires a manual refund. Please provide your bank or e-wallet account details.'
+        ]);
+    }
+
     if ($current['refund_status'] === 'completed') {
         $pdo->commit();
 
@@ -1119,6 +1252,13 @@ try {
             $booking['payment_id'] . '-' .
             bin2hex(random_bytes(8));
 
+        $destInsertSql = ($hasDestinationColumns && $refundMethod === 'manual' && $refundDestination !== null)
+            ? ',
+                refund_destination_channel = :dest_channel,
+                refund_destination_account = :dest_account,
+                refund_destination_name = :dest_name'
+            : '';
+
         $stmt = $pdo->prepare("
             UPDATE payment
             SET
@@ -1130,19 +1270,28 @@ try {
                     clock_timestamp() AT TIME ZONE 'Asia/Jakarta',
                 updated_at =
                     clock_timestamp() AT TIME ZONE 'Asia/Jakarta'
+                $destInsertSql
             WHERE payment_id = :payment_id
               AND payment_status = 'paid'
               AND refund_status = 'not_requested'
         ");
 
-        $stmt->execute([
+        $updateParams = [
             ':refund_key' => $refundKey,
             ':refund_method' => $refundMethod,
             ':refund_reason' => $isAdmin
                 ? 'Reservation cancelled by barbershop'
                 : 'Customer cancellation within seven-minute period',
             ':payment_id' => $booking['payment_id']
-        ]);
+        ];
+
+        if ($hasDestinationColumns && $refundMethod === 'manual' && $refundDestination !== null) {
+            $updateParams[':dest_channel'] = $refundDestination['channel'];
+            $updateParams[':dest_account'] = $refundDestination['account'];
+            $updateParams[':dest_name'] = $refundDestination['name'];
+        }
+
+        $stmt->execute($updateParams);
 
         if ($stmt->rowCount() !== 1) {
             $pdo->rollBack();
@@ -1163,8 +1312,27 @@ try {
     }
 
     if ($refundMethod === 'manual' && $current['refund_status'] === 'pending') {
-        $stmt = $pdo->prepare("UPDATE payment SET refund_method = 'manual', updated_at = clock_timestamp() AT TIME ZONE 'Asia/Jakarta' WHERE payment_id = :payment_id AND refund_status = 'pending'");
-        $stmt->execute([':payment_id' => $booking['payment_id']]);
+        if ($hasDestinationColumns && $refundDestination !== null) {
+            $stmt = $pdo->prepare("
+                UPDATE payment
+                SET refund_method = 'manual',
+                    refund_destination_channel = :dest_channel,
+                    refund_destination_account = :dest_account,
+                    refund_destination_name = :dest_name,
+                    updated_at = clock_timestamp() AT TIME ZONE 'Asia/Jakarta'
+                WHERE payment_id = :payment_id
+                  AND refund_status = 'pending'
+            ");
+            $stmt->execute([
+                ':dest_channel' => $refundDestination['channel'],
+                ':dest_account' => $refundDestination['account'],
+                ':dest_name' => $refundDestination['name'],
+                ':payment_id' => $booking['payment_id']
+            ]);
+        } else {
+            $stmt = $pdo->prepare("UPDATE payment SET refund_method = 'manual', updated_at = clock_timestamp() AT TIME ZONE 'Asia/Jakarta' WHERE payment_id = :payment_id AND refund_status = 'pending'");
+            $stmt->execute([':payment_id' => $booking['payment_id']]);
+        }
     }
 
     // Release the reservation immediately when a settlement refund is prepared.
@@ -1204,11 +1372,24 @@ try {
 }
 
 if ($refundMethod === 'manual') {
+    $savedDestination = $refundDestination ?? (
+        (
+            !empty($booking['refund_destination_channel']) &&
+            !empty($booking['refund_destination_account']) &&
+            !empty($booking['refund_destination_name'])
+        ) ? [
+            'channel' => $booking['refund_destination_channel'],
+            'account' => $booking['refund_destination_account'],
+            'name' => $booking['refund_destination_name']
+        ] : null
+    );
+
     jsonResponse(200, [
         'success' => true,
         'payment_status' => 'paid',
         'refund_status' => 'pending',
         'refund_method' => 'manual',
+        'refund_destination' => $savedDestination,
         'message' => 'Cancellation saved. This payment method must be refunded manually by the barbershop.'
     ]);
 }

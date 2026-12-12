@@ -103,7 +103,9 @@ try {
             expires_at,
             midtrans_order_id,
             snap_token,
-            (expires_at > CURRENT_TIMESTAMP) AS is_unexpired
+            (expires_at > CURRENT_TIMESTAMP) AS is_unexpired,
+            EXTRACT(EPOCH FROM (expires_at - CURRENT_TIMESTAMP)) AS remaining_seconds,
+            TO_CHAR(expires_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD HH24:MI:SS') AS expires_at_jakarta
         FROM booking_hold
         WHERE hold_token = :hold_token
           AND user_id = :user_id
@@ -243,6 +245,17 @@ try {
     }
 
     $existingSnapToken = $hold['snap_token'] ?? null;
+    $remainingSeconds = (float) ($hold['remaining_seconds'] ?? 0);
+    $expiresAtJakartaRaw = (string) ($hold['expires_at_jakarta'] ?? '');
+
+    if ($remainingSeconds <= 0 || $expiresAtJakartaRaw === '') {
+        $pdo->rollBack();
+
+        jsonResponse(410, [
+            'success' => false,
+            'message' => 'Your booking hold has expired. Please select your booking again.'
+        ]);
+    }
 
     $pdo->commit();
 
@@ -368,12 +381,24 @@ try {
         );
     }
 
+    // Align Midtrans Snap expiry with the exact end of the booking hold.
+    $jakartaTimezone = new DateTimeZone('Asia/Jakarta');
+    $expiryDurationMinutes = max(1, (int) ceil($remainingSeconds / 60));
+    $expiresAtJakarta = new DateTimeImmutable($expiresAtJakartaRaw, $jakartaTimezone);
+    $expiryStartJakarta = $expiresAtJakarta->modify("-{$expiryDurationMinutes} minutes");
+
     // Create Midtrans payload
 
     $payload = [
         'transaction_details' => [
             'order_id' => $orderId,
             'gross_amount' => $grossAmount
+        ],
+
+        'expiry' => [
+            'start_time' => $expiryStartJakarta->format('Y-m-d H:i:s O'),
+            'unit' => 'minute',
+            'duration' => $expiryDurationMinutes
         ],
 
         // Override the example Finish URL configured in the Midtrans dashboard.

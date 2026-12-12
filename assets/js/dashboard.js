@@ -279,6 +279,162 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // Show modal to collect bank or e-wallet destination details for manual refunds.
+    function showRefundDestinationModal(existing = null, isCancellation = false) {
+
+        return new Promise((resolve) => {
+
+            const overlay = document.createElement('div');
+            overlay.className =
+                'fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4';
+
+            const modal = document.createElement('div');
+            modal.className =
+                'w-full max-w-md rounded-2xl bg-white p-6 shadow-xl';
+            modal.setAttribute('role', 'dialog');
+            modal.setAttribute('aria-modal', 'true');
+            modal.setAttribute('aria-labelledby', 'refund-dest-modal-title');
+
+            const title = document.createElement('h2');
+            title.id = 'refund-dest-modal-title';
+            title.className = 'text-lg font-bold text-[#123f3a]';
+            title.textContent = isCancellation
+                ? 'Batalkan & Tujuan Refund Manual'
+                : 'Tujuan Pengembalian Dana Manual';
+
+            const description = document.createElement('p');
+            description.className = 'mt-2 text-sm leading-relaxed text-gray-600';
+            description.textContent = isCancellation
+                ? 'Metode pembayaran ini memerlukan refund manual. Masukkan rekening bank atau e-wallet Anda untuk pengembalian dana.'
+                : 'Masukkan rekening bank atau e-wallet Anda agar barbershop dapat mengirimkan pengembalian dana.';
+
+            const form = document.createElement('form');
+            form.className = 'mt-4 space-y-3';
+
+            const channelDatalistId = 'pemon-refund-channel-list';
+            const datalist = document.createElement('datalist');
+            datalist.id = channelDatalistId;
+            ['BCA', 'BRI', 'BNI', 'Mandiri', 'BSI', 'CIMB Niaga', 'SeaBank', 'GoPay', 'OVO', 'DANA', 'ShopeePay'].forEach((item) => {
+                const option = document.createElement('option');
+                option.value = item;
+                datalist.appendChild(option);
+            });
+
+            const createField = (labelText, name, placeholder, initialValue, listId = null) => {
+                const wrapper = document.createElement('label');
+                wrapper.className = 'block text-xs font-semibold text-gray-700';
+                wrapper.textContent = labelText;
+
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.name = name;
+                input.required = true;
+                input.placeholder = placeholder;
+                input.value = initialValue || '';
+                if (listId) {
+                    input.setAttribute('list', listId);
+                }
+                input.className =
+                    'mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm font-normal text-gray-900 outline-none focus:border-[#0d3b36] focus:ring-2 focus:ring-[#0d3b36]/20';
+
+                wrapper.appendChild(input);
+                return { wrapper, input };
+            };
+
+            const channelField = createField(
+                'Bank atau E-Wallet',
+                'channel',
+                'Contoh: BCA, Mandiri, GoPay, OVO, DANA',
+                existing?.channel || '',
+                channelDatalistId
+            );
+            const accountField = createField(
+                'Nomor Rekening / Nomor HP E-Wallet',
+                'account',
+                'Contoh: 1234567890 atau 08123456789',
+                existing?.account || ''
+            );
+            const nameField = createField(
+                'Nama Pemilik Rekening / Akun',
+                'name',
+                'Nama sesuai rekening atau e-wallet',
+                existing?.name || ''
+            );
+
+            const errorText = document.createElement('p');
+            errorText.className = 'hidden text-xs font-medium text-red-600';
+
+            const actions = document.createElement('div');
+            actions.className = 'mt-5 flex items-center justify-end gap-3';
+
+            const cancelButton = document.createElement('button');
+            cancelButton.type = 'button';
+            cancelButton.className =
+                'rounded-lg px-4 py-2 text-sm font-semibold text-[#123f3a] hover:bg-gray-100 transition';
+            cancelButton.textContent = 'Batal';
+
+            const submitButton = document.createElement('button');
+            submitButton.type = 'submit';
+            submitButton.className = isCancellation
+                ? 'rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 transition'
+                : 'rounded-lg bg-[#0d3b36] px-4 py-2 text-sm font-semibold text-white hover:bg-[#082724] transition';
+            submitButton.textContent = isCancellation
+                ? 'Batalkan & Simpan Tujuan'
+                : 'Simpan Tujuan Refund';
+
+            actions.append(cancelButton, submitButton);
+            form.append(
+                datalist,
+                channelField.wrapper,
+                accountField.wrapper,
+                nameField.wrapper,
+                errorText,
+                actions
+            );
+            modal.append(title, description, form);
+            overlay.appendChild(modal);
+            document.body.appendChild(overlay);
+
+            function closeModal(result) {
+                document.removeEventListener('keydown', handleKeydown);
+                overlay.remove();
+                resolve(result);
+            }
+
+            function handleKeydown(event) {
+                if (event.key === 'Escape') {
+                    closeModal(null);
+                }
+            }
+
+            cancelButton.addEventListener('click', () => closeModal(null));
+            overlay.addEventListener('click', (event) => {
+                if (event.target === overlay) {
+                    closeModal(null);
+                }
+            });
+
+            form.addEventListener('submit', (event) => {
+                event.preventDefault();
+                const channel = channelField.input.value.trim();
+                const account = accountField.input.value.trim();
+                const name = nameField.input.value.trim();
+
+                if (channel.length < 2 || account.length < 4 || name.length < 2) {
+                    errorText.textContent =
+                        'Mohon lengkapi nama bank/e-wallet, nomor rekening/HP, dan nama pemilik akun.';
+                    errorText.classList.remove('hidden');
+                    return;
+                }
+
+                closeModal({ channel, account, name });
+            });
+
+            document.addEventListener('keydown', handleKeydown);
+            channelField.input.focus();
+        });
+    }
+
     // Show a custom success or error notification modal.
     function showCancellationMessage(
         message,
@@ -381,9 +537,14 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if (result.refund_method === 'manual') {
+            const dest = result.refund_destination;
+            const destNote = dest && dest.channel && dest.account && dest.name
+                ? ` Tujuan: ${dest.channel} ${dest.account} (a.n. ${dest.name}).`
+                : '';
+
             return {
-                title: 'Pembatalan Berhasil',
-                message: 'Reservasi dibatalkan. Pengembalian dana akan dikirim manual oleh barbershop.'
+                title: 'Refund Manual Dicatat',
+                message: `Pengembalian dana akan dikirim manual oleh barbershop.${destNote}`
             };
         }
 
@@ -408,22 +569,50 @@ document.addEventListener('DOMContentLoaded', () => {
         };
     }
 
-    // Send the cancellation request to the backend.
-    // isRetry re-checks a refund that is already pending; the backend reuses
-    // the stored refund key, so it never creates a second refund.
-    async function cancelReservation(reservationId, button, isRetry = false) {
+    // Send the cancellation, retry, or manual refund destination request to the backend.
+    async function cancelReservation(reservation, button, options = {}) {
+
+        const reservationId = typeof reservation === 'object'
+            ? reservation.reservation_id
+            : reservation;
+        const isRetry = Boolean(options.isRetry);
+        const isDestinationUpdate = Boolean(options.isDestinationUpdate);
+        const existingDestination = typeof reservation === 'object' &&
+            reservation.refund_destination_channel &&
+            reservation.refund_destination_account &&
+            reservation.refund_destination_name
+            ? {
+                channel: reservation.refund_destination_channel,
+                account: reservation.refund_destination_account,
+                name: reservation.refund_destination_name
+            }
+            : null;
+        const requiresManualUpfront = typeof reservation === 'object' &&
+            Boolean(reservation.requires_manual_refund);
 
         if (!csrfToken) {
             alert('Token keamanan tidak ditemukan. Silakan muat ulang halaman.');
             return;
         }
 
-        if (!isRetry) {
+        let refundDestination = null;
 
-            const confirmed = await showCancellationConfirmation();
-
-            if (!confirmed) {
+        if (isDestinationUpdate) {
+            refundDestination = await showRefundDestinationModal(existingDestination, false);
+            if (!refundDestination) {
                 return;
+            }
+        } else if (!isRetry) {
+            if (requiresManualUpfront) {
+                refundDestination = await showRefundDestinationModal(existingDestination, true);
+                if (!refundDestination) {
+                    return;
+                }
+            } else {
+                const confirmed = await showCancellationConfirmation();
+                if (!confirmed) {
+                    return;
+                }
             }
         }
 
@@ -433,7 +622,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
         button.textContent = 'Memproses...';
 
-        try {
+        const sendRequest = async (destinationPayload) => {
+            const bodyPayload = {
+                reservation_id: Number(reservationId)
+            };
+
+            if (destinationPayload) {
+                bodyPayload.refund_destination = destinationPayload;
+            }
 
             const response = await fetch(
                 '../../backend/api/cancel_reservation.php',
@@ -445,17 +641,50 @@ document.addEventListener('DOMContentLoaded', () => {
                         'X-CSRF-Token': csrfToken
                     },
                     credentials: 'same-origin',
-                    body: JSON.stringify({
-                        reservation_id: Number(reservationId)
-                    })
+                    body: JSON.stringify(bodyPayload)
                 }
             );
 
             const result = await response.json();
+            return { response, result };
+        };
+
+        try {
+
+            let { response, result } = await sendRequest(refundDestination);
 
             if (response.status === 401) {
                 window.location.href = '../login.php';
                 return;
+            }
+
+            // If Midtrans reports a payment method requiring manual refund (e.g., VA),
+            // prompt the customer for their bank/e-wallet details and resubmit immediately.
+            if (
+                response.status === 422 &&
+                result?.requires_refund_destination
+            ) {
+                button.disabled = false;
+                button.textContent = originalLabel;
+
+                const collected = await showRefundDestinationModal(
+                    existingDestination,
+                    !isRetry && !isDestinationUpdate
+                );
+
+                if (!collected) {
+                    return;
+                }
+
+                button.disabled = true;
+                button.textContent = 'Memproses...';
+
+                ({ response, result } = await sendRequest(collected));
+
+                if (response.status === 401) {
+                    window.location.href = '../login.php';
+                    return;
+                }
             }
 
             if (!response.ok || !result.success) {
@@ -553,9 +782,20 @@ document.addEventListener('DOMContentLoaded', () => {
                 .filter((reservation) => Boolean(reservation.admin_cancelled_at))
                 .sort((a, b) => String(b.admin_cancelled_at).localeCompare(String(a.admin_cancelled_at)));
 
-            // Keep the dashboard concise while showing recent admin cancellations
-            // alongside the next few active appointments.
+            const pendingRefundReservations = reservations
+                .filter((reservation) => (
+                    !reservation.admin_cancelled_at &&
+                    reservation.reservation_status !== 'active' &&
+                    reservation.payment_status === 'paid' &&
+                    reservation.refund_status === 'pending'
+                ))
+                .sort((a, b) => Number(b.reservation_id) - Number(a.reservation_id));
+
+            // Keep the dashboard concise while showing pending refunds (including inactive
+            // cancelled/late-payment reservations) and recent admin cancellations alongside
+            // the next few active appointments.
             const dashboardReservations = [
+                ...pendingRefundReservations.slice(0, 3),
                 ...adminCancelledReservations.slice(0, 3),
                 ...upcomingReservations.slice(0, 3)
             ];
@@ -779,7 +1019,9 @@ document.addEventListener('DOMContentLoaded', () => {
                     timerLabel
                 );
 
+                const isInactive = reservation.reservation_status !== 'active';
                 const hasPaidDeadline = !adminCancelled &&
+                    !isInactive &&
                     reservation.payment_status === 'paid' &&
                     reservation.cancellation_deadline;
 
@@ -798,7 +1040,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     timerLabel.textContent = 'Tidak tersedia';
                 }
 
-                if (adminCancelled) {
+                if (adminCancelled || isInactive) {
                     layout.append(details);
                 } else {
                     layout.append(details, timerPanel);
@@ -832,11 +1074,24 @@ document.addEventListener('DOMContentLoaded', () => {
 }
 
                     refundStatus.textContent =
-                        reservation.refund_method === 'manual'
+                        reservation.refund_method === 'manual' && reservation.refund_status === 'pending'
                             ? 'Refund manual menunggu pengiriman oleh barbershop'
                             : getRefundStatusText(reservation.refund_status);
 
                     card.appendChild(refundStatus);
+
+                    if (
+                        reservation.refund_method === 'manual' &&
+                        reservation.refund_destination_channel &&
+                        reservation.refund_destination_account &&
+                        reservation.refund_destination_name
+                    ) {
+                        const destInfo = document.createElement('p');
+                        destInfo.className = 'mt-1 text-xs text-gray-600';
+                        destInfo.textContent =
+                            `Tujuan refund: ${reservation.refund_destination_channel} ${reservation.refund_destination_account} (a.n. ${reservation.refund_destination_name})`;
+                        card.appendChild(destInfo);
+                    }
                 }
 
                 if (!adminCancelled && canCancelReservation(reservation.can_cancel)) {
@@ -853,36 +1108,63 @@ document.addEventListener('DOMContentLoaded', () => {
                     cancelButton.addEventListener('click', () => {
 
                         cancelReservation(
-                            reservation.reservation_id,
+                            reservation,
                             cancelButton
                         );
                     });
 
                     card.appendChild(cancelButton);
 
-                } else if (!adminCancelled && canCancelReservation(reservation.can_retry_refund)) {
+                } else if (canCancelReservation(reservation.can_retry_refund)) {
 
-                    // The refund was requested but is not confirmed yet. Checking
-                    // again is safe: the backend reuses the stored refund key.
+                    // The refund was requested (or a gateway retry is needed) and is not
+                    // confirmed yet. Checking/retrying again is safe: the backend reuses
+                    // the stored refund key, so it never creates a duplicate refund.
                     const retryButton = document.createElement('button');
 
                     retryButton.type = 'button';
 
                     retryButton.className =
-                        'mt-3 rounded-lg border border-amber-200 bg-amber-50 text-amber-800 disabled:opacity-50 text-sm font-semibold px-4 py-2 transition';
+                        'mt-3 rounded-lg border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 disabled:opacity-50 text-sm font-semibold px-4 py-2 transition';
 
-                    retryButton.textContent = 'Periksa Status Pengembalian Dana';
+                    retryButton.textContent = 'Periksa / Coba Lagi Pengembalian Dana';
 
                     retryButton.addEventListener('click', () => {
 
                         cancelReservation(
-                            reservation.reservation_id,
+                            reservation,
                             retryButton,
-                            true
+                            { isRetry: true }
                         );
                     });
 
                     card.appendChild(retryButton);
+
+                } else if (canCancelReservation(reservation.can_edit_refund_destination)) {
+
+                    const hasDestination = Boolean(
+                        reservation.refund_destination_channel &&
+                        reservation.refund_destination_account &&
+                        reservation.refund_destination_name
+                    );
+
+                    const destButton = document.createElement('button');
+                    destButton.type = 'button';
+                    destButton.className =
+                        'mt-3 rounded-lg border border-[#d2e8dd] bg-[#eaf4ef] text-[#0d3b36] hover:bg-gray-50 disabled:opacity-50 text-sm font-semibold px-4 py-2 transition';
+                    destButton.textContent = hasDestination
+                        ? 'Ubah Rekening / E-Wallet Refund'
+                        : 'Isi Rekening / E-Wallet Refund';
+
+                    destButton.addEventListener('click', () => {
+                        cancelReservation(
+                            reservation,
+                            destButton,
+                            { isDestinationUpdate: true }
+                        );
+                    });
+
+                    card.appendChild(destButton);
 
                 } else if (
                     hasPaidDeadline &&
@@ -903,7 +1185,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 reservationContainer.appendChild(card);
             });
 
-            if (upcomingReservations.length > 3 || adminCancelledReservations.length > 3) {
+            if (
+                upcomingReservations.length > 3 ||
+                adminCancelledReservations.length > 3 ||
+                pendingRefundReservations.length > 3
+            ) {
                 const allLink = document.createElement('a');
                 allLink.href = 'reservations.php';
                 allLink.className = 'inline-flex pt-1 text-sm font-semibold text-[#0d3b36] hover:underline';

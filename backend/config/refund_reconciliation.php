@@ -34,6 +34,253 @@ if (!function_exists('midtransNormalizeAmount')) {
     }
 }
 
+if (!function_exists('midtransAmountToCents')) {
+    function midtransAmountToCents(mixed $amount): ?int
+    {
+        $normalized = midtransNormalizeAmount($amount);
+
+        if ($normalized === null) {
+            return null;
+        }
+
+        [$whole, $decimal] = explode('.', $normalized, 2);
+
+        return ((int) $whole * 100) + (int) $decimal;
+    }
+}
+
+if (!function_exists('paymentHasRefundDestinationColumns')) {
+    /**
+     * Check whether the payment table includes the manual refund destination
+     * columns so queries stay compatible before and after the migration runs.
+     */
+    function paymentHasRefundDestinationColumns(PDO $pdo): bool
+    {
+        static $cache = [];
+
+        $cacheKey = spl_object_id($pdo);
+
+        if (array_key_exists($cacheKey, $cache)) {
+            return $cache[$cacheKey];
+        }
+
+        try {
+            $stmt = $pdo->query("
+                SELECT COUNT(*)
+                FROM information_schema.columns
+                WHERE table_schema = 'public'
+                  AND table_name = 'payment'
+                  AND column_name IN (
+                      'refund_destination_channel',
+                      'refund_destination_account',
+                      'refund_destination_name'
+                  )
+            ");
+
+            $cache[$cacheKey] = ((int) $stmt->fetchColumn()) === 3;
+        } catch (Throwable $e) {
+            $cache[$cacheKey] = false;
+        }
+
+        return $cache[$cacheKey];
+    }
+}
+
+if (!function_exists('midtransInspectFullRefund')) {
+    /**
+     * Inspect a Midtrans Get Status response for a bank-confirmed full refund.
+     * Supports both app-initiated refunds (matched by our stored refund_key)
+     * and full refunds initiated directly in the Midtrans dashboard.
+     *
+     * Returns an array with:
+     *   status: 'confirmed' | 'not_confirmed' | 'amount_mismatch'
+     *   source: 'matched_key' | 'dashboard' | null
+     *   refund_key: ?string
+     *   reason: ?string
+     */
+    function midtransInspectFullRefund(
+        array $transaction,
+        string $expectedAmount,
+        ?string $storedRefundKey = null
+    ): array {
+        if (($transaction['transaction_status'] ?? '') !== 'refund') {
+            return [
+                'status' => 'not_confirmed',
+                'source' => null,
+                'refund_key' => null,
+                'reason' => null
+            ];
+        }
+
+        $expectedCents = midtransAmountToCents($expectedAmount);
+        $grossCents = midtransAmountToCents($transaction['gross_amount'] ?? null);
+
+        if (
+            $expectedCents === null ||
+            $expectedCents <= 0 ||
+            $grossCents === null ||
+            $grossCents !== $expectedCents
+        ) {
+            return [
+                'status' => 'amount_mismatch',
+                'source' => null,
+                'refund_key' => null,
+                'reason' => null
+            ];
+        }
+
+        $refundRecords = $transaction['refunds'] ?? null;
+
+        if (!is_array($refundRecords) || $refundRecords === []) {
+            return [
+                'status' => 'not_confirmed',
+                'source' => null,
+                'refund_key' => null,
+                'reason' => null
+            ];
+        }
+
+        // First look for a refund record carrying our own stored refund key.
+        if (is_string($storedRefundKey) && $storedRefundKey !== '') {
+            foreach ($refundRecords as $refundRecord) {
+                if (
+                    is_array($refundRecord) &&
+                    isset($refundRecord['refund_key']) &&
+                    is_string($refundRecord['refund_key']) &&
+                    hash_equals($storedRefundKey, $refundRecord['refund_key'])
+                ) {
+                    $bankConfirmedAt = $refundRecord['bank_confirmed_at'] ?? null;
+
+                    if (
+                        !is_string($bankConfirmedAt) ||
+                        trim($bankConfirmedAt) === ''
+                    ) {
+                        return [
+                            'status' => 'not_confirmed',
+                            'source' => 'matched_key',
+                            'refund_key' => $storedRefundKey,
+                            'reason' => null
+                        ];
+                    }
+
+                    $refundCents = midtransAmountToCents(
+                        $refundRecord['refund_amount'] ?? null
+                    );
+
+                    if ($refundCents === null || $refundCents !== $expectedCents) {
+                        return [
+                            'status' => 'amount_mismatch',
+                            'source' => 'matched_key',
+                            'refund_key' => $storedRefundKey,
+                            'reason' => null
+                        ];
+                    }
+
+                    $reason = is_string($refundRecord['reason'] ?? null)
+                        ? trim($refundRecord['reason'])
+                        : null;
+
+                    return [
+                        'status' => 'confirmed',
+                        'source' => 'matched_key',
+                        'refund_key' => $storedRefundKey,
+                        'reason' => $reason !== '' ? $reason : null
+                    ];
+                }
+            }
+        }
+
+        // Fallback: full refund initiated in the Midtrans dashboard (no matching local key).
+        $confirmedCents = 0;
+        $hasAnyConfirmed = false;
+        $hasUnconfirmed = false;
+        $dashboardKey = null;
+        $dashboardReason = null;
+
+        foreach ($refundRecords as $refundRecord) {
+            if (!is_array($refundRecord)) {
+                continue;
+            }
+
+            $bankConfirmedAt = $refundRecord['bank_confirmed_at'] ?? null;
+
+            if (
+                !is_string($bankConfirmedAt) ||
+                trim($bankConfirmedAt) === ''
+            ) {
+                $hasUnconfirmed = true;
+                continue;
+            }
+
+            $refundCents = midtransAmountToCents(
+                $refundRecord['refund_amount'] ?? null
+            );
+
+            if ($refundCents === null || $refundCents <= 0) {
+                return [
+                    'status' => 'amount_mismatch',
+                    'source' => 'dashboard',
+                    'refund_key' => null,
+                    'reason' => null
+                ];
+            }
+
+            $hasAnyConfirmed = true;
+            $confirmedCents += $refundCents;
+
+            if (
+                $dashboardKey === null &&
+                is_string($refundRecord['refund_key'] ?? null) &&
+                trim($refundRecord['refund_key']) !== ''
+            ) {
+                $dashboardKey = substr(trim($refundRecord['refund_key']), 0, 100);
+            }
+
+            if (
+                $dashboardReason === null &&
+                is_string($refundRecord['reason'] ?? null) &&
+                trim($refundRecord['reason']) !== ''
+            ) {
+                $dashboardReason = trim($refundRecord['reason']);
+            }
+        }
+
+        if (!$hasAnyConfirmed) {
+            return [
+                'status' => 'not_confirmed',
+                'source' => 'dashboard',
+                'refund_key' => null,
+                'reason' => null
+            ];
+        }
+
+        if ($confirmedCents === $expectedCents) {
+            return [
+                'status' => 'confirmed',
+                'source' => 'dashboard',
+                'refund_key' => $dashboardKey,
+                'reason' => $dashboardReason
+            ];
+        }
+
+        if ($hasUnconfirmed && $confirmedCents < $expectedCents) {
+            return [
+                'status' => 'not_confirmed',
+                'source' => 'dashboard',
+                'refund_key' => null,
+                'reason' => null
+            ];
+        }
+
+        return [
+            'status' => 'amount_mismatch',
+            'source' => 'dashboard',
+            'refund_key' => null,
+            'reason' => null
+        ];
+    }
+}
+
 if (!function_exists('completeConfirmedMidtransRefund')) {
     /**
      * Complete a pending refund when Midtrans says the bank confirmed it.
@@ -107,62 +354,38 @@ if (!function_exists('completeConfirmedMidtransRefund')) {
 
             if (
                 $payment['payment_status'] !== 'paid' ||
-                $payment['refund_status'] !== 'pending' ||
-                $payment['refund_method'] !== 'gateway' ||
-                !is_string($refundKey) ||
-                $refundKey === ''
+                !in_array(
+                    $payment['refund_status'],
+                    ['not_requested', 'pending', 'failed'],
+                    true
+                )
             ) {
                 $pdo->commit();
 
                 return 'no_pending_refund';
             }
 
-            // Find the refund request that carries our own refund key.
-            $matchingRefund = null;
-            $refundRecords = $transaction['refunds'] ?? null;
+            $paymentAmount = midtransNormalizeAmount($payment['amount']);
 
-            if (is_array($refundRecords)) {
-                foreach ($refundRecords as $refundRecord) {
-                    if (
-                        is_array($refundRecord) &&
-                        isset($refundRecord['refund_key']) &&
-                        is_string($refundRecord['refund_key']) &&
-                        hash_equals($refundKey, $refundRecord['refund_key'])
-                    ) {
-                        $matchingRefund = $refundRecord;
-                        break;
-                    }
-                }
+            if ($paymentAmount === null) {
+                $pdo->rollBack();
+
+                return 'amount_mismatch';
             }
 
-            // An accepted refund request is not complete until the bank confirms.
-            $bankConfirmedAt = is_array($matchingRefund)
-                ? ($matchingRefund['bank_confirmed_at'] ?? null)
-                : null;
+            $inspection = midtransInspectFullRefund(
+                $transaction,
+                $paymentAmount,
+                is_string($refundKey) ? $refundKey : null
+            );
 
-            if (
-                !is_string($bankConfirmedAt) ||
-                trim($bankConfirmedAt) === ''
-            ) {
+            if ($inspection['status'] === 'not_confirmed') {
                 $pdo->commit();
 
                 return 'not_confirmed';
             }
 
-            // Only a full refund of the original payment completes it.
-            $paymentAmount = midtransNormalizeAmount($payment['amount']);
-            $grossAmount = midtransNormalizeAmount(
-                $transaction['gross_amount'] ?? null
-            );
-            $refundAmount = midtransNormalizeAmount(
-                $matchingRefund['refund_amount'] ?? null
-            );
-
-            if (
-                $paymentAmount === null ||
-                $grossAmount !== $paymentAmount ||
-                $refundAmount !== $paymentAmount
-            ) {
+            if ($inspection['status'] === 'amount_mismatch') {
                 $pdo->rollBack();
 
                 error_log(
@@ -173,20 +396,54 @@ if (!function_exists('completeConfirmedMidtransRefund')) {
                 return 'amount_mismatch';
             }
 
+            // For app-initiated refunds, preserve the gateway-pending guard.
+            // Dashboard refunds can complete even if no local refund was requested yet.
+            if (
+                $inspection['source'] === 'matched_key' &&
+                (
+                    $payment['refund_status'] !== 'pending' ||
+                    $payment['refund_method'] !== 'gateway'
+                )
+            ) {
+                $pdo->commit();
+
+                return 'no_pending_refund';
+            }
+
+            $recordedRefundKey = is_string($refundKey) && $refundKey !== ''
+                ? $refundKey
+                : (
+                    $inspection['refund_key']
+                    ?? ('MIDTRANS-DASHBOARD-' . $payment['payment_id'])
+                );
+
+            $recordedReason = $inspection['reason']
+                ?? 'Full refund recorded from Midtrans dashboard';
+
             $stmt = $pdo->prepare("
                 UPDATE payment
                 SET
                     payment_status = 'refunded',
                     refund_status = 'completed',
+                    refund_method = 'gateway',
+                    refund_key = COALESCE(refund_key, :refund_key),
+                    refund_reason = COALESCE(refund_reason, :refund_reason),
+                    refund_requested_at = COALESCE(
+                        refund_requested_at,
+                        clock_timestamp() AT TIME ZONE 'Asia/Jakarta'
+                    ),
                     refunded_at = clock_timestamp() AT TIME ZONE 'Asia/Jakarta',
                     updated_at = clock_timestamp() AT TIME ZONE 'Asia/Jakarta'
                 WHERE payment_id = :payment_id
                   AND payment_status = 'paid'
-                  AND refund_status = 'pending'
-                  AND refund_method = 'gateway'
+                  AND refund_status IN ('not_requested', 'pending', 'failed')
             ");
 
-            $stmt->execute([':payment_id' => $payment['payment_id']]);
+            $stmt->execute([
+                ':payment_id' => $payment['payment_id'],
+                ':refund_key' => $recordedRefundKey,
+                ':refund_reason' => $recordedReason
+            ]);
 
             if ($stmt->rowCount() !== 1) {
                 throw new RuntimeException(
@@ -490,5 +747,106 @@ if (!function_exists('savePendingMidtransRefundIntent')) {
             }
             throw $e;
         }
+    }
+}
+
+if (!function_exists('processLatePaymentRefund')) {
+    /**
+     * Immediately void (if captured card) or submit a gateway refund (if settled)
+     * for a payment that arrived after its booking hold expired. Never throws:
+     * the pending refund record is already safely committed in PostgreSQL.
+     */
+    function processLatePaymentRefund(
+        PDO $pdo,
+        string $orderId,
+        array $transaction
+    ): array {
+        $transactionStatus = (string) ($transaction['transaction_status'] ?? '');
+
+        if ($transactionStatus === 'capture') {
+            try {
+                $cancelResponse = midtransCancelTransaction($orderId);
+                $cancelOrderId = $cancelResponse['order_id'] ?? null;
+
+                if (
+                    is_string($cancelOrderId) &&
+                    hash_equals($orderId, $cancelOrderId) &&
+                    ($cancelResponse['transaction_status'] ?? '') === 'cancel'
+                ) {
+                    $stmt = $pdo->prepare("
+                        UPDATE payment
+                        SET payment_status = 'cancelled',
+                            refund_status = 'not_requested',
+                            refund_key = NULL,
+                            refund_reason = NULL,
+                            refund_requested_at = NULL,
+                            refunded_at = NULL,
+                            updated_at = clock_timestamp() AT TIME ZONE 'Asia/Jakarta'
+                        WHERE transaction_reference = :order_id
+                          AND payment_status = 'paid'
+                          AND refund_status = 'pending'
+                    ");
+                    $stmt->execute([':order_id' => $orderId]);
+
+                    return [
+                        'action' => 'capture_voided',
+                        'payment_status' => 'cancelled',
+                        'refund_status' => 'not_requested',
+                        'refund_method' => 'gateway'
+                    ];
+                }
+            } catch (Throwable $e) {
+                error_log('Late payment capture void error for ' . $orderId . ': ' . $e->getMessage());
+            }
+
+            return [
+                'action' => 'pending_settlement_refund',
+                'payment_status' => 'paid',
+                'refund_status' => 'pending',
+                'refund_method' => 'gateway'
+            ];
+        }
+
+        if ($transactionStatus === 'settlement') {
+            try {
+                $refundResult = submitPendingMidtransRefund($pdo, $orderId, $transaction);
+
+                if ($refundResult === 'manual_required') {
+                    return [
+                        'action' => 'manual_required',
+                        'payment_status' => 'paid',
+                        'refund_status' => 'pending',
+                        'refund_method' => 'manual'
+                    ];
+                }
+
+                if ($refundResult === 'rejected') {
+                    return [
+                        'action' => 'rejected',
+                        'payment_status' => 'paid',
+                        'refund_status' => 'failed',
+                        'refund_method' => 'gateway'
+                    ];
+                }
+
+                return [
+                    'action' => $refundResult,
+                    'payment_status' => 'paid',
+                    'refund_status' => 'pending',
+                    'refund_method' => 'gateway'
+                ];
+            } catch (Throwable $e) {
+                error_log('Late payment gateway refund submission error for ' . $orderId . ': ' . $e->getMessage());
+            }
+        }
+
+        $isGateway = midtransPaymentSupportsGatewayRefund($transaction['payment_type'] ?? null);
+
+        return [
+            'action' => $isGateway ? 'pending_retry' : 'manual_required',
+            'payment_status' => 'paid',
+            'refund_status' => 'pending',
+            'refund_method' => $isGateway ? 'gateway' : 'manual'
+        ];
     }
 }
