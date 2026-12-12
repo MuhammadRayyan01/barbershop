@@ -283,72 +283,15 @@ if ($transactionStatus === 'refund') {
             ]);
         }
 
-        // A refund must have a matching locally stored refund key.
+        // Verify that Midtrans reports a bank-confirmed full refund,
+        // either matching our local refund key or initiated in the Midtrans dashboard.
         $refundKey = $payment['refund_key'];
-
-        if (
-            !is_string($refundKey) ||
-            $refundKey === ''
-        ) {
-            $pdo->rollBack();
-
-            error_log(
-                'Refund notification has no stored refund key: ' .
-                $orderId
-            );
-
-            jsonResponse(200, [
-                'success' => true,
-                'message' => 'Refund notification received but no refund request is recorded.'
-            ]);
-        }
-
-        // Find the exact refund request using our stored refund key.
-        $refundDetails = $transaction['refunds'] ?? null;
-        $matchingRefund = null;
-
-        if (is_array($refundDetails)) {
-            foreach ($refundDetails as $refund) {
-                if (
-                    is_array($refund) &&
-                    isset($refund['refund_key']) &&
-                    is_string($refund['refund_key']) &&
-                    hash_equals($refundKey, $refund['refund_key'])
-                ) {
-                    $matchingRefund = $refund;
-                    break;
-                }
-            }
-        }
-
-        // Wait until Midtrans confirms the refund with bank_confirmed_at.
-        if (
-            !is_array($matchingRefund) ||
-            !isset($matchingRefund['bank_confirmed_at']) ||
-            !is_string($matchingRefund['bank_confirmed_at']) ||
-            trim($matchingRefund['bank_confirmed_at']) === ''
-        ) {
-            $pdo->commit();
-
-            jsonResponse(200, [
-                'success' => true,
-                'message' => 'Refund request is not yet confirmed by the payment provider.'
-            ]);
-        }
-
-        // Only accept a full refund matching the original payment amount.
-        $confirmedRefundAmount = $normalizeAmount(
-            $matchingRefund['refund_amount'] ?? null
-        );
-
         $originalPaymentAmount = $normalizeAmount(
             $payment['amount']
         );
 
         if (
-            $confirmedRefundAmount === null ||
             $originalPaymentAmount === null ||
-            $confirmedRefundAmount !== $originalPaymentAmount ||
             $verifiedAmount !== $originalPaymentAmount
         ) {
             $pdo->rollBack();
@@ -364,12 +307,45 @@ if ($transactionStatus === 'refund') {
             ]);
         }
 
-        // Only a paid payment with a pending refund can be completed.
-        if (
-            $payment['payment_status'] !== 'paid' ||
-            $payment['refund_status'] !== 'pending' ||
-            $payment['refund_method'] !== 'gateway'
-        ) {
+        $inspection = midtransInspectFullRefund(
+            $transaction,
+            $originalPaymentAmount,
+            is_string($refundKey) ? $refundKey : null
+        );
+
+        if ($inspection['status'] === 'not_confirmed') {
+            $pdo->commit();
+
+            jsonResponse(200, [
+                'success' => true,
+                'message' => 'Refund request is not yet confirmed by the payment provider.'
+            ]);
+        }
+
+        if ($inspection['status'] === 'amount_mismatch') {
+            $pdo->rollBack();
+
+            error_log(
+                'Confirmed refund amount does not match the original payment: ' .
+                $orderId
+            );
+
+            jsonResponse(400, [
+                'success' => false,
+                'message' => 'Refund amount does not match the original payment.'
+            ]);
+        }
+
+        // Only a paid payment can be marked refunded.
+        // App-initiated refunds require pending gateway state; dashboard full refunds
+        // are recorded even when no local refund request existed yet.
+        $isValidForCompletion = $payment['payment_status'] === 'paid' && (
+            $inspection['source'] === 'dashboard'
+                ? in_array($payment['refund_status'], ['not_requested', 'pending', 'failed'], true)
+                : ($payment['refund_status'] === 'pending' && $payment['refund_method'] === 'gateway')
+        );
+
+        if (!$isValidForCompletion) {
             $pdo->rollBack();
 
             error_log(
@@ -383,22 +359,40 @@ if ($transactionStatus === 'refund') {
             ]);
         }
 
+        $recordedRefundKey = is_string($refundKey) && $refundKey !== ''
+            ? $refundKey
+            : (
+                $inspection['refund_key']
+                ?? ('MIDTRANS-DASHBOARD-' . $payment['payment_id'])
+            );
+
+        $recordedReason = $inspection['reason']
+            ?? 'Full refund recorded from Midtrans dashboard';
+
         // Mark the payment as refunded only after provider confirmation.
         $stmt = $pdo->prepare("
             UPDATE payment
             SET
                 payment_status = 'refunded',
                 refund_status = 'completed',
+                refund_method = 'gateway',
+                refund_key = COALESCE(refund_key, :refund_key),
+                refund_reason = COALESCE(refund_reason, :refund_reason),
+                refund_requested_at = COALESCE(
+                    refund_requested_at,
+                    clock_timestamp() AT TIME ZONE 'Asia/Jakarta'
+                ),
                 refunded_at = clock_timestamp() AT TIME ZONE 'Asia/Jakarta',
                 updated_at = clock_timestamp() AT TIME ZONE 'Asia/Jakarta'
             WHERE payment_id = :payment_id
               AND payment_status = 'paid'
-              AND refund_status = 'pending'
-              AND refund_method = 'gateway'
+              AND refund_status IN ('not_requested', 'pending', 'failed')
         ");
 
         $stmt->execute([
-            ':payment_id' => $payment['payment_id']
+            ':payment_id' => $payment['payment_id'],
+            ':refund_key' => $recordedRefundKey,
+            ':refund_reason' => $recordedReason
         ]);
 
         if ($stmt->rowCount() !== 1) {
@@ -645,7 +639,13 @@ try {
         $transaction
     );
 
-    if ($transactionStatus === 'settlement') {
+    if (!empty($result['late_payment'])) {
+        $result['late_refund'] = processLatePaymentRefund(
+            $pdo,
+            $orderId,
+            $transaction
+        );
+    } elseif ($transactionStatus === 'settlement') {
         $refundResult = submitPendingMidtransRefund(
             $pdo,
             $orderId,
@@ -656,7 +656,9 @@ try {
 
     jsonResponse(200, [
         'success' => true,
-        'message' => 'Payment notification processed.',
+        'message' => !empty($result['late_payment'])
+            ? 'Late payment recorded for refund.'
+            : 'Payment notification processed.',
         'data' => $result
     ]);
 } catch (Throwable $e) {

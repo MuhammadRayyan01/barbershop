@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/midtrans.php';
+
 function finalizeVerifiedMidtransPayment(
     PDO $pdo,
     array $transaction
@@ -170,29 +172,60 @@ function finalizeVerifiedMidtransPayment(
             throw new RuntimeException('Paid amount does not match booking amount.');
         }
 
-        // Return the existing reservation if this payment was already processed.
-        if (
-            $hold['hold_status'] === 'converted' &&
-            !empty($hold['reservation_id'])
-        ) {
+        $rawPaymentType = is_string($transaction['payment_type'] ?? null)
+            ? trim($transaction['payment_type'])
+            : '';
+        $storedPaymentType = $rawPaymentType !== ''
+            ? substr($rawPaymentType, 0, 100)
+            : 'Midtrans';
+
+        // Return the existing record if this payment was already processed
+        // (either as a confirmed reservation or as a late payment queued for refund).
+        if (!empty($hold['reservation_id'])) {
             $reservationId = (int) $hold['reservation_id'];
+
+            if ($hold['hold_status'] === 'converted') {
+                $pdo->commit();
+
+                return [
+                    'reservation_id' => $reservationId,
+                    'order_id' => $orderId,
+                    'payment_status' => 'paid',
+                    'late_payment' => false,
+                    'already_processed' => true
+                ];
+            }
+
+            $existingPaymentStmt = $pdo->prepare("
+                SELECT
+                    payment_id,
+                    payment_status::text AS payment_status,
+                    refund_status,
+                    refund_method
+                FROM payment
+                WHERE reservation_id = :reservation_id
+                LIMIT 1
+            ");
+            $existingPaymentStmt->execute([
+                ':reservation_id' => $reservationId
+            ]);
+            $existingPayment = $existingPaymentStmt->fetch(PDO::FETCH_ASSOC);
 
             $pdo->commit();
 
             return [
                 'reservation_id' => $reservationId,
+                'payment_id' => $existingPayment ? (int) $existingPayment['payment_id'] : null,
                 'order_id' => $orderId,
+                'payment_status' => $existingPayment['payment_status'] ?? 'paid',
+                'refund_status' => $existingPayment['refund_status'] ?? 'pending',
+                'refund_method' => $existingPayment['refund_method'] ?? 'manual',
+                'late_payment' => true,
                 'already_processed' => true
             ];
         }
 
-        if ($hold['hold_status'] !== 'active') {
-            throw new RuntimeException(
-                'Booking hold is no longer active.'
-            );
-        }
-
-        // Verify that the temporary hold has not expired.
+        // Verify whether the temporary hold is still active and unexpired.
         $expiryStmt = $pdo->prepare("
             SELECT expires_at > CURRENT_TIMESTAMP
             FROM booking_hold
@@ -203,65 +236,71 @@ function finalizeVerifiedMidtransPayment(
             ':hold_id' => $hold['hold_id']
         ]);
 
-        $isUnexpired = $expiryStmt->fetchColumn();
+        $isUnexpired = in_array(
+            $expiryStmt->fetchColumn(),
+            [true, 1, '1', 't', 'true'],
+            true
+        );
 
-        if (!in_array($isUnexpired, [true, 1, '1', 't', 'true'], true)) {
-            throw new RuntimeException(
-                'Payment succeeded, but the booking hold has expired. Manual payment review is required.'
-            );
-        }
+        $holdIsActive = $hold['hold_status'] === 'active';
+        $lateReason = null;
+        $lateHoldStatus = null;
 
-        // Check shared hourly booking capacity.
-        $capacityStmt = $pdo->prepare("
-            SELECT
-                (
-                    SELECT COUNT(*)
-                    FROM reservation r
-                    INNER JOIN time_slot ts
-                        ON ts.slot_id = r.slot_id
-                    WHERE r.reservation_status = 'active'
-                      AND ts.slot_date = :reservation_date
-                      AND EXTRACT(HOUR FROM ts.start_time) = :reservation_hour
-                )
-                +
-                (
-                    SELECT COUNT(*)
-                    FROM booking_hold bh
-                    INNER JOIN time_slot ts
-                        ON ts.slot_id = bh.slot_id
-                    WHERE bh.hold_status = 'active'
-                      AND bh.expires_at > CURRENT_TIMESTAMP
-                      AND bh.hold_id <> :current_hold_id
-                      AND ts.slot_date = :hold_date
-                      AND EXTRACT(HOUR FROM ts.start_time) = :hold_hour
-                )
-                AS total_bookings
-        ");
+        if (!$holdIsActive || !$isUnexpired) {
+            $lateReason = 'Late payment received after booking hold expired';
+            $lateHoldStatus = $holdIsActive ? 'expired' : (string) $hold['hold_status'];
+        } else {
+            // Check shared hourly booking capacity.
+            $capacityStmt = $pdo->prepare("
+                SELECT
+                    (
+                        SELECT COUNT(*)
+                        FROM reservation r
+                        INNER JOIN time_slot ts
+                            ON ts.slot_id = r.slot_id
+                        WHERE r.reservation_status = 'active'
+                          AND ts.slot_date = :reservation_date
+                          AND EXTRACT(HOUR FROM ts.start_time) = :reservation_hour
+                    )
+                    +
+                    (
+                        SELECT COUNT(*)
+                        FROM booking_hold bh
+                        INNER JOIN time_slot ts
+                            ON ts.slot_id = bh.slot_id
+                        WHERE bh.hold_status = 'active'
+                          AND bh.expires_at > CURRENT_TIMESTAMP
+                          AND bh.hold_id <> :current_hold_id
+                          AND ts.slot_date = :hold_date
+                          AND EXTRACT(HOUR FROM ts.start_time) = :hold_hour
+                    )
+                    AS total_bookings
+            ");
 
-        $capacityStmt->execute([
-            ':reservation_date' => $slotDate,
-            ':reservation_hour' => $hour,
-            ':current_hold_id' => $hold['hold_id'],
-            ':hold_date' => $slotDate,
-            ':hold_hour' => $hour
-        ]);
+            $capacityStmt->execute([
+                ':reservation_date' => $slotDate,
+                ':reservation_hour' => $hour,
+                ':current_hold_id' => $hold['hold_id'],
+                ':hold_date' => $slotDate,
+                ':hold_hour' => $hour
+            ]);
 
-        $totalBookings = (int) $capacityStmt->fetchColumn();
+            $totalBookings = (int) $capacityStmt->fetchColumn();
 
-        $configuredCapacityStmt = $pdo->prepare("SELECT COALESCE(MIN(booking_capacity), 0)
-            FROM time_slot
-            WHERE slot_date = CAST(:slot_date AS date)
-              AND EXTRACT(HOUR FROM start_time) = :slot_hour");
-        $configuredCapacityStmt->execute([
-            ':slot_date' => $slotDate,
-            ':slot_hour' => $hour,
-        ]);
-        $configuredCapacity = (int) $configuredCapacityStmt->fetchColumn();
+            $configuredCapacityStmt = $pdo->prepare("SELECT COALESCE(MIN(booking_capacity), 0)
+                FROM time_slot
+                WHERE slot_date = CAST(:slot_date AS date)
+                  AND EXTRACT(HOUR FROM start_time) = :slot_hour");
+            $configuredCapacityStmt->execute([
+                ':slot_date' => $slotDate,
+                ':slot_hour' => $hour,
+            ]);
+            $configuredCapacity = (int) $configuredCapacityStmt->fetchColumn();
 
-        if ($totalBookings >= $configuredCapacity) {
-            throw new RuntimeException(
-                'Booking capacity has been reached. Manual payment review is required.'
-            );
+            if ($totalBookings >= $configuredCapacity) {
+                $lateReason = 'Late payment received after time slot capacity was reached';
+                $lateHoldStatus = 'failed';
+            }
         }
 
         // Retrieve customer information.
@@ -293,6 +332,162 @@ function finalizeVerifiedMidtransPayment(
 
         if (!is_string($verifiedAt) || $verifiedAt === '') {
             throw new RuntimeException('Unable to determine payment verification time.');
+        }
+
+        // If payment arrived after the hold expired (or capacity filled), record an
+        // inactive reservation, invoice, and paid payment queued for refund so the
+        // customer's money is never stranded without a record.
+        if ($lateReason !== null) {
+            $reservationStmt = $pdo->prepare("
+                INSERT INTO reservation (
+                    user_id,
+                    slot_id,
+                    service_id,
+                    service_price,
+                    additional_service_id,
+                    additional_service_price,
+                    customer_message,
+                    reservation_status,
+                    created_at,
+                    updated_at
+                )
+                VALUES (
+                    :user_id,
+                    :slot_id,
+                    :service_id,
+                    :service_price,
+                    :additional_service_id,
+                    :additional_service_price,
+                    :customer_message,
+                    'inactive',
+                    CURRENT_TIMESTAMP,
+                    CURRENT_TIMESTAMP
+                )
+                RETURNING reservation_id
+            ");
+
+            $reservationStmt->execute([
+                ':user_id' => $hold['user_id'],
+                ':slot_id' => $hold['slot_id'],
+                ':service_id' => $hold['service_id'],
+                ':service_price' => $hold['service_price'],
+                ':additional_service_id' => $hold['additional_service_id'],
+                ':additional_service_price' => $hold['additional_service_price'],
+                ':customer_message' => $hold['customer_message'] ?? null
+            ]);
+
+            $reservationId = (int) $reservationStmt->fetchColumn();
+
+            $linkHoldStmt = $pdo->prepare("
+                UPDATE booking_hold
+                SET
+                    hold_status = :hold_status,
+                    reservation_id = :reservation_id,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE hold_id = :hold_id
+            ");
+
+            $linkHoldStmt->execute([
+                ':hold_status' => $lateHoldStatus,
+                ':reservation_id' => $reservationId,
+                ':hold_id' => $hold['hold_id']
+            ]);
+
+            $invoiceStmt = $pdo->prepare("
+                INSERT INTO invoice (
+                    reservation_id,
+                    customer_name,
+                    phone_number,
+                    total_payment,
+                    cancellation_deadline,
+                    created_at
+                )
+                VALUES (
+                    :reservation_id,
+                    :customer_name,
+                    :phone_number,
+                    :total_payment,
+                    CAST(:verified_at AS timestamp),
+                    CAST(:verified_at AS timestamp)
+                )
+                RETURNING invoice_id
+            ");
+
+            $invoiceStmt->execute([
+                ':reservation_id' => $reservationId,
+                ':customer_name' => $customer['full_name'],
+                ':phone_number' => $customer['phone_number'],
+                ':total_payment' => $hold['total_amount'],
+                ':verified_at' => $verifiedAt
+            ]);
+
+            $invoiceId = (int) $invoiceStmt->fetchColumn();
+
+            $refundMethod = midtransPaymentSupportsGatewayRefund($rawPaymentType)
+                ? 'gateway'
+                : 'manual';
+
+            $refundKey = 'PEMON-LATE-' . $hold['hold_id'] . '-' . bin2hex(random_bytes(8));
+
+            $paymentStmt = $pdo->prepare("
+                INSERT INTO payment (
+                    reservation_id,
+                    payment_type,
+                    payment_status,
+                    amount,
+                    transaction_reference,
+                    refund_status,
+                    refund_method,
+                    refund_key,
+                    refund_reason,
+                    refund_requested_at,
+                    created_at,
+                    updated_at
+                )
+                VALUES (
+                    :reservation_id,
+                    :payment_type,
+                    'paid',
+                    :amount,
+                    :transaction_reference,
+                    'pending',
+                    :refund_method,
+                    :refund_key,
+                    :refund_reason,
+                    CAST(:verified_at AS timestamp),
+                    CAST(:verified_at AS timestamp),
+                    CAST(:verified_at AS timestamp)
+                )
+                RETURNING payment_id
+            ");
+
+            $paymentStmt->execute([
+                ':reservation_id' => $reservationId,
+                ':payment_type' => $storedPaymentType,
+                ':amount' => $hold['total_amount'],
+                ':transaction_reference' => $orderId,
+                ':refund_method' => $refundMethod,
+                ':refund_key' => $refundKey,
+                ':refund_reason' => $lateReason,
+                ':verified_at' => $verifiedAt
+            ]);
+
+            $paymentId = (int) $paymentStmt->fetchColumn();
+
+            $pdo->commit();
+
+            return [
+                'reservation_id' => $reservationId,
+                'invoice_id' => $invoiceId,
+                'payment_id' => $paymentId,
+                'order_id' => $orderId,
+                'payment_status' => 'paid',
+                'refund_status' => 'pending',
+                'refund_method' => $refundMethod,
+                'late_payment' => true,
+                'late_reason' => $lateReason,
+                'already_processed' => false
+            ];
         }
 
         // Convert the temporary hold before creating the reservation.
@@ -412,7 +607,7 @@ function finalizeVerifiedMidtransPayment(
             )
             VALUES (
                 :reservation_id,
-                'Midtrans',
+                :payment_type,
                 'paid',
                 :amount,
                 :transaction_reference,
@@ -424,6 +619,7 @@ function finalizeVerifiedMidtransPayment(
 
         $paymentStmt->execute([
             ':reservation_id' => $reservationId,
+            ':payment_type' => $storedPaymentType,
             ':amount' => $hold['total_amount'],
             ':transaction_reference' => $orderId,
             ':verified_at' => $verifiedAt
@@ -440,6 +636,7 @@ function finalizeVerifiedMidtransPayment(
             'payment_id' => $paymentId,
             'order_id' => $orderId,
             'payment_status' => 'paid',
+            'late_payment' => false,
             'already_processed' => false
         ];
 

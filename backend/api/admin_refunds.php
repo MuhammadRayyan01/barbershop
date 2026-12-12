@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../middleware/require_admin_api.php';
 require_once __DIR__ . '/../config/csrf.php';
 require_once __DIR__ . '/../config/request.php';
+require_once __DIR__ . '/../config/refund_reconciliation.php';
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 if (!in_array($method, ['GET', 'POST'], true)) {
@@ -33,9 +34,14 @@ if ($method === 'GET') {
         $params['state'] = $status;
     }
     try {
+        $hasDestinationColumns = paymentHasRefundDestinationColumns($pdo);
+        $destinationColumns = $hasDestinationColumns
+            ? 'p.refund_destination_channel, p.refund_destination_account, p.refund_destination_name,'
+            : 'NULL::text AS refund_destination_channel, NULL::text AS refund_destination_account, NULL::text AS refund_destination_name,';
         $stmt = $pdo->prepare("SELECT r.reservation_id, i.invoice_id, i.customer_name, i.phone_number,
                 s.service_name, i.total_payment, i.created_at,
-                p.payment_status, p.payment_type, p.refund_method, p.refund_status, $stateSql AS state
+                p.payment_status, p.payment_type, p.refund_method, p.refund_status, p.refund_reason,
+                $destinationColumns $stateSql AS state
             FROM reservation r
             JOIN invoice i ON i.reservation_id = r.reservation_id
             JOIN service s ON s.service_id = r.service_id

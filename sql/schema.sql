@@ -82,6 +82,7 @@ create table public.additional_service (
     service_id integer,
     additional_service_name varchar(255) not null,
     additional_service_price numeric(10,2) not null,
+    status public.service_status default 'active' not null,
     image_data text
 );
 
@@ -156,6 +157,9 @@ create table public.payment (
     refund_requested_at timestamp without time zone,
     refunded_at timestamp without time zone,
     refund_method varchar(20) default 'gateway' not null,
+    refund_destination_channel varchar(60),
+    refund_destination_account varchar(100),
+    refund_destination_name varchar(120),
     admin_cancel_outcome varchar(32),
     constraint check_payment_refund_status
         check (refund_status in ('not_requested', 'pending', 'completed', 'failed')),

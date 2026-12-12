@@ -2,6 +2,9 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../backend/middleware/require_customer.php';
+require_once __DIR__ . '/../../backend/config/csrf.php';
+
+$csrfToken = getCsrfToken();
 
 $userPageTitle = 'Reservasi Saya | Pemon Barbershop';
 $userActivePage = 'reservations';
@@ -29,7 +32,7 @@ require_once __DIR__ . '/../../includes/header.php';
 
   <div id="reservation-page-error" class="hidden mb-5 rounded-xl border border-red-100 bg-red-50 p-4 text-sm text-red-700" role="alert"></div>
   <p id="reservation-loading" class="rounded-2xl border border-gray-100 bg-white px-5 py-8 text-center text-sm text-gray-500">Memuat data reservasi...</p>
-  <div id="reservation-sections" class="hidden">
+  <div id="reservation-sections" class="hidden" data-csrf-token="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
     <section class="mb-6 overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm" aria-label="Reservasi mendatang">
       <div class="flex items-center justify-between border-b border-gray-100 px-5 py-4">
         <h2 class="font-bold">Mendatang</h2>

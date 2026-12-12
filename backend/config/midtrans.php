@@ -75,6 +75,7 @@ function midtransSignatureSecretKey(): string
 
 // General Midtrans API request
 
+if (!function_exists('midtransApiRequest')) {
 function midtransApiRequest(
     string $method,
     string $endpoint,
@@ -194,6 +195,7 @@ function midtransApiRequest(
 
     return $decodedResponse;
 }
+}
 
 // Create Snap transaction
 
@@ -235,6 +237,8 @@ function midtransPaymentSupportsGatewayRefund(mixed $paymentType): bool
         'gopay',
         'qris',
         'shopeepay',
+        'dana',
+        'ovo',
         'akulaku',
         'kredivo'
     ], true);
