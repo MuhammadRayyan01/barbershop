@@ -117,6 +117,13 @@ if ($method === 'GET') {
         ]);
     }
 
+    if ($requestedDate > getMaxBookingDate($timezone)) {
+        bookingApiResponse(422, [
+            'success' => false,
+            'message' => 'Selected date is outside the bookable range.'
+        ]);
+    }
+
     try {
 
         ensureTimeSlotsForDate($pdo, $date);

@@ -3,6 +3,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../backend/config/session.php';
 require_once __DIR__ . '/../backend/config/db.php';
 require_once __DIR__ . '/../backend/config/csrf.php';
+require_once __DIR__ . '/../backend/config/rate_limit.php';
 
 $csrfToken = getCsrfToken();
 $loginError = '';
@@ -25,24 +26,39 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     if ($username === '' || !is_string($password) || $password === '') {
         $loginError = 'Username dan password wajib diisi.';
     } else {
-        try {
-            $stmt = $pdo->prepare('SELECT admin_id, username, email, full_name, password_hash FROM admin WHERE LOWER(username) = LOWER(:username) OR LOWER(email) = LOWER(:email) LIMIT 1');
-            $stmt->execute(['username' => $username, 'email' => $username]);
-            $admin = $stmt->fetch(PDO::FETCH_ASSOC);
-            if (!$admin || !password_verify($password, $admin['password_hash'])) {
-                $loginError = 'Username atau password salah.';
-            } else {
-                session_regenerate_id(true);
-                $_SESSION['admin_id'] = (int) $admin['admin_id'];
-                $_SESSION['admin_name'] = $admin['full_name'];
-                $_SESSION['admin_username'] = $admin['username'];
-                unset($_SESSION['csrf_token']);
-                header('Location: dashboard.php');
-                exit;
+        $rateCheck = checkLoginRateLimit($pdo, 'admin_login', $username);
+        if (!$rateCheck['allowed']) {
+            http_response_code(429);
+            header('Retry-After: ' . $rateCheck['retry_after']);
+            $loginError = formatRateLimitWaitMessage($rateCheck['retry_after']);
+        } else {
+            try {
+                $stmt = $pdo->prepare('SELECT admin_id, username, email, full_name, password_hash FROM admin WHERE LOWER(username) = LOWER(:username) OR LOWER(email) = LOWER(:email) LIMIT 1');
+                $stmt->execute(['username' => $username, 'email' => $username]);
+                $admin = $stmt->fetch(PDO::FETCH_ASSOC);
+                if (!$admin || !password_verify($password, $admin['password_hash'])) {
+                    $failure = recordFailedLoginAttempt($pdo, 'admin_login', $username);
+                    if ($failure['locked']) {
+                        http_response_code(429);
+                        header('Retry-After: ' . $failure['retry_after']);
+                        $loginError = formatRateLimitWaitMessage($failure['retry_after']);
+                    } else {
+                        $loginError = 'Username atau password salah.';
+                    }
+                } else {
+                    clearLoginRateLimit($pdo, 'admin_login', $username);
+                    session_regenerate_id(true);
+                    $_SESSION['admin_id'] = (int) $admin['admin_id'];
+                    $_SESSION['admin_name'] = $admin['full_name'];
+                    $_SESSION['admin_username'] = $admin['username'];
+                    unset($_SESSION['csrf_token']);
+                    header('Location: dashboard.php');
+                    exit;
+                }
+            } catch (PDOException $e) {
+                error_log('Admin login error: ' . $e->getMessage());
+                $loginError = 'Login gagal diproses. Coba lagi.';
             }
-        } catch (PDOException $e) {
-            error_log('Admin login error: ' . $e->getMessage());
-            $loginError = 'Login gagal diproses. Coba lagi.';
         }
     }
 }
