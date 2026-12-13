@@ -28,8 +28,10 @@ COPY . .
 # Copy generated Tailwind CSS
 COPY --from=frontend-build /app/assets/css/tailwind.css ./assets/css/tailwind.css
 
-# Configure Apache permissions
-RUN chown -R www-data:www-data /var/www/html
+# Configure Apache permissions and enable .htaccess security rules
+RUN chown -R www-data:www-data /var/www/html \
+    && printf '<Directory /var/www/html>\n    Options -Indexes\n    AllowOverride All\n    Require all granted\n</Directory>\n' > /etc/apache2/conf-available/pemon-security.conf \
+    && a2enconf pemon-security
 
 # Expose Render's default port
 EXPOSE 10000

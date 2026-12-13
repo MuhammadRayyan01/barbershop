@@ -1,0 +1,15 @@
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Block hidden files and directories (.env, .git, etc.)
+    RewriteRule (^|/)\. - [F,L]
+
+    # Block internal directories that must never be accessed directly via HTTP
+    RewriteRule ^(api|sql|scripts|node_modules|includes|admin/includes|user/includes|backend/config|backend/middleware)(/|$) - [F,L]
+</IfModule>
+
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>

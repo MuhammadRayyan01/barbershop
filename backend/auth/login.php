@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/session.php';
+require_once __DIR__ . '/../config/rate_limit.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -30,11 +31,11 @@ try{
     $data = json_decode($rawInput, true, 512, JSON_THROW_ON_ERROR);
 
 }catch(JsonException $e){
-    respond(400, ['success' => false, 'message' => 'Invalid JOSN request body.']);
+    respond(400, ['success' => false, 'message' => 'Invalid JSON request body.']);
 }
 
 if(!is_array($data)){
-    respond(400, ['success' => false, 'message' => 'Invalid requsest body']);
+    respond(400, ['success' => false, 'message' => 'Invalid request body.']);
 }
 
 $login = $data['login'] ?? '';
@@ -52,6 +53,16 @@ if(strlen($login) > 354 || strlen($password) > 72){
     respond(401, ['success' => false, 'message' => 'Invalid username/email or password']);
 }
 
+$rateCheck = checkLoginRateLimit($pdo, 'customer_login', $login);
+if (!$rateCheck['allowed']) {
+    header('Retry-After: ' . $rateCheck['retry_after']);
+    respond(429, [
+        'success' => false,
+        'message' => formatRateLimitWaitMessage($rateCheck['retry_after']),
+        'retry_after' => $rateCheck['retry_after']
+    ]);
+}
+
 try{
     $stmt = $pdo -> prepare ('
                                select user_id, username, email, password_hash, full_name, phone_number
@@ -61,8 +72,19 @@ try{
     $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
     if(!$user || !password_verify($password, $user['password_hash'])){
+        $failure = recordFailedLoginAttempt($pdo, 'customer_login', $login);
+        if ($failure['locked']) {
+            header('Retry-After: ' . $failure['retry_after']);
+            respond(429, [
+                'success' => false,
+                'message' => formatRateLimitWaitMessage($failure['retry_after']),
+                'retry_after' => $failure['retry_after']
+            ]);
+        }
         respond(401, ['success' => false, 'message' => 'Invalid username/email or password']);
     }
+
+    clearLoginRateLimit($pdo, 'customer_login', $login);
 
     session_regenerate_id(true);
 

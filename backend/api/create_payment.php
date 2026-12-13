@@ -7,6 +7,7 @@ require_once __DIR__ . '/../config/session.php';
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/response.php';
 require_once __DIR__ . '/../config/csrf.php';
+require_once __DIR__ . '/../config/app_url.php';
 require_once __DIR__ . '/../config/midtrans.php';
 
 // Request configuration
@@ -287,85 +288,11 @@ if (!empty($existingSnapToken)) {
 
 try {
 
-    // Resolve application base URL
-    // Priority:
-    // 1. APP_BASE_URL from server environment.
-    // 2. Approved local development hosts.
-    // 3. Approved ngrok development host.
-    // Production must configure APP_BASE_URL explicitly.
+    // Resolve application base URL via shared environment-aware helper.
+    $appBaseUrl = resolveAppBaseUrl();
 
-    $appBaseUrl = trim(midtransEnv('APP_URL'));
-    if ($appBaseUrl === '') {
-        $appBaseUrl = trim(midtransEnv('APP_BASE_URL'));
-    }
-
-    if ($appBaseUrl !== '') {
-
-        // Explicit configuration takes priority.
-        $appBaseUrl = rtrim($appBaseUrl, '/');
-
-    } else {
-
-        // Only trust explicitly approved development hosts.
-        $requestHost = strtolower(trim(
-            explode(',', $_SERVER['HTTP_HOST'] ?? '')[0]
-        ));
-
-        $allowedDevelopmentHosts = [
-            'localhost:8080' =>
-                'http://localhost:8080',
-
-            '127.0.0.1:8080' =>
-                'http://127.0.0.1:8080',
-
-            'caption-baggie-armoire.ngrok-free.dev' =>
-                'https://caption-baggie-armoire.ngrok-free.dev'
-        ];
-
-        if (!isset($allowedDevelopmentHosts[$requestHost])) {
-            throw new RuntimeException(
-                'APP_BASE_URL is missing and request host is not an approved development host.'
-            );
-        }
-
-        $appBaseUrl = $allowedDevelopmentHosts[$requestHost];
-    }
-
-    // Validate application base URL
-
-    $appBaseUrlParts = parse_url($appBaseUrl);
-
-    if (
-        !is_array($appBaseUrlParts) ||
-        !in_array(
-            strtolower($appBaseUrlParts['scheme'] ?? ''),
-            ['http', 'https'],
-            true
-        ) ||
-        empty($appBaseUrlParts['host']) ||
-        !empty($appBaseUrlParts['user']) ||
-        !empty($appBaseUrlParts['pass']) ||
-        !empty($appBaseUrlParts['query']) ||
-        !empty($appBaseUrlParts['fragment'])
-    ) {
-        throw new RuntimeException('APP_BASE_URL is missing or invalid.');
-    }
-
-    // Require HTTPS for public application URLs
-
-    $isLocalHost = in_array(
-        strtolower($appBaseUrlParts['host']),
-        ['localhost', '127.0.0.1'],
-        true
-    );
-
-    if (
-        !$isLocalHost &&
-        strtolower($appBaseUrlParts['scheme']) !== 'https'
-    ) {
-        throw new RuntimeException(
-            'HTTPS is required for public application URLs.'
-        );
+    if ($appBaseUrl === null) {
+        throw new RuntimeException('APP_URL is missing or invalid.');
     }
 
     // Create Midtrans payload

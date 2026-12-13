@@ -13,7 +13,18 @@ const BOOKING_CLOSING_TIME = '22:00:00';
 
 const BOOKING_SLOT_INTERVAL_MINUTES = 60;
 
+const BOOKING_MAX_ADVANCE_MONTHS = 12;
+
 const BOOKING_TIMEZONE = 'Asia/Jakarta';
+
+
+// Maximum bookable date to prevent arbitrary far-future slot generation.
+function getMaxBookingDate(?DateTimeZone $timezone = null): DateTimeImmutable
+{
+    $tz = $timezone ?? new DateTimeZone(BOOKING_TIMEZONE);
+    return (new DateTimeImmutable('today', $tz))
+        ->modify('+' . BOOKING_MAX_ADVANCE_MONTHS . ' months');
+}
 
 
 // Generate time slots for a date

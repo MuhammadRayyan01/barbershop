@@ -19,11 +19,14 @@ if ($date === '') {
 }
 
 $parsedDate = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
-if (!$parsedDate || $parsedDate->format('Y-m-d') !== $date) {
+if (!$parsedDate || $parsedDate->format('Y-m-d') !== $date || !$requestedDate) {
     jsonResponse(422, ['success' => false, 'message' => 'A valid date is required.']);
 }
 
-require_once __DIR__ . '/../config/booking.php';
+$maxBookingDate = getMaxBookingDate($timezone);
+if ($requestedDate > $maxBookingDate) {
+    jsonResponse(422, ['success' => false, 'message' => 'Selected date is outside the bookable range.']);
+}
 
 try{
     if ($requestedDate >= new DateTimeImmutable('today', $timezone)) {

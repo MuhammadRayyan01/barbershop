@@ -30,6 +30,11 @@ if ($requestedDate->format('Y-m-d') < $now->format('Y-m-d')) {
     exit;
 }
 
+if ($requestedDate > getMaxBookingDate($timezone)) {
+    jsonResponse(422, ['success' => false, 'message' => 'Selected date is outside the bookable range.']);
+    exit;
+}
+
 try {
     if (!function_exists('ensureTimeSlotsForDate')) {
         throw new RuntimeException('Time slot initialization is unavailable.');
